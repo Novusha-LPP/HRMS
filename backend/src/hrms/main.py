@@ -44,6 +44,7 @@ from hrms.modules.org.router import router as org_router
 from hrms.modules.payroll.payslip_templates import router as payslip_templates_router
 from hrms.modules.payroll.router import router as payroll_router
 from hrms.modules.people.lifecycle_reports import router as lifecycle_reports_router
+from hrms.modules.people.lifecycle_router import router as lifecycle_router
 from hrms.modules.people.prior_service_router import router as prior_service_router
 from hrms.modules.people.rejoin_router import router as rejoin_router
 from hrms.modules.people.router import router as people_router
@@ -125,6 +126,7 @@ app.include_router(rejoin_router)
 app.include_router(prior_service_router)
 app.include_router(transfer_router)
 app.include_router(lifecycle_reports_router)
+app.include_router(lifecycle_router)
 app.include_router(time_router)
 app.include_router(time_register_router)
 app.include_router(time_marking_router)

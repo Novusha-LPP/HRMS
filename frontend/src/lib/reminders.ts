@@ -6,6 +6,10 @@ export const TRIGGERS: Record<ReminderTrigger, { label: string; short: string; h
   WORK_ANNIVERSARY: { label: "Work anniversary", short: "work anniversary", help: "Every year, counted from the joining date.", oneOff: false },
   NEW_JOINER: { label: "New joiner", short: "joining day", help: "Once, from the joining date: get desks, laptops and accounts ready.", oneOff: true },
   EXIT: { label: "Exit", short: "last working day", help: "Once, from the last working day: handover, assets and settlement.", oneOff: true },
+  PROBATION_DUE: { label: "Probation due", short: "probation end", help: "Once, from the probation end date, while the employee is still on probation.", oneOff: true },
+  CONFIRMATION_DUE: { label: "Confirmation due", short: "confirmation date", help: "Once, from the date confirmation is due, until they are confirmed.", oneOff: true },
+  INCREMENT_DUE: { label: "Increment due", short: "increment date", help: "Once, from the next increment date. Paused while someone is on notice.", oneOff: true },
+  CONTRACT_EXPIRY: { label: "Contract expiry", short: "contract end", help: "Once, from the contract end date.", oneOff: true },
 };
 
 export const FREQUENCIES: Record<ReminderFrequency, { label: string; help: string }> = {

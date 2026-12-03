@@ -50,6 +50,8 @@ _PREFIX_MAP: dict[str, str] = {
     "employee_id_scheme": "eis",
     "assignment": "asgn",
     "personnel_action": "pa",
+    "lifecycle_milestone": "lcm",
+    "lifecycle_policy": "lcp",
     "rejoin_policy": "rjp",
     "prior_service": "psv",
     "company_transfer": "xfr",

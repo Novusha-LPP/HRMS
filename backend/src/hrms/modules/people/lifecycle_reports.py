@@ -25,6 +25,7 @@ from hrms.core.authz import ScopeDep, require_permission
 from hrms.core.database import SessionDep
 from hrms.core.datetime_utils import business_today
 from hrms.core.tenancy import TenantDep
+from hrms.modules.people.lifecycle import effective_status_sql
 from hrms.modules.time.snapshots import csv_cell
 
 router = APIRouter(tags=["People"])
@@ -247,4 +248,140 @@ async def report_leave_settlements(
         ],
         format,
         "leave-settlements",
+    )
+
+
+_MILESTONE_FROM = """
+    FROM lifecycle_milestones m
+    JOIN employments e ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+    JOIN persons p ON p.tenant_id = e.tenant_id AND p.id = e.person_id
+    LEFT JOIN LATERAL (
+        SELECT a.org_unit_id FROM assignments a
+        WHERE a.tenant_id = e.tenant_id AND a.employment_id = e.id
+          AND a.effective_from <= GREATEST(CAST(:end AS date), e.hire_date)
+          AND (a.effective_to IS NULL OR a.effective_to > GREATEST(CAST(:end AS date), e.hire_date))
+        ORDER BY a.effective_from DESC
+        LIMIT 1
+    ) a ON TRUE
+    LEFT JOIN org_units ou ON ou.tenant_id = e.tenant_id AND ou.id = a.org_unit_id
+    LEFT JOIN org_units parent_ou
+      ON parent_ou.tenant_id = ou.tenant_id AND parent_ou.id = ou.parent_id
+"""
+
+
+async def _milestone_report(
+    scope: ScopeDep,
+    tenant_id,
+    session,
+    *,
+    title: str,
+    slug: str,
+    kind: str,
+    overdue_only: bool,
+    from_date: date | None,
+    to_date: date | None,
+    format: Format,
+):
+    start, end = _range(from_date, to_date)
+    clause, params = scope.for_permission("people.write").employment_filter_sql("e")
+    eff = effective_status_sql("m")
+    state = (
+        f"AND ({eff}) = 'OVERDUE'"
+        if overdue_only
+        else f"AND ({eff}) NOT IN ('COMPLETED', 'EXCEPTION')"
+    )
+    rows = (
+        await session.execute(
+            text(f"""
+                SELECT e.employee_number, p.legal_first_name || ' ' || p.legal_last_name,
+                       CASE WHEN ou.type = 'TEAM' THEN parent_ou.name ELSE ou.name END,
+                       m.kind, m.due_date, m.due_date - CAST(:today AS date), ({eff})
+                {_MILESTONE_FROM}
+                WHERE m.tenant_id = CAST(:tid AS uuid)
+                  AND m.kind = :kind
+                  AND m.due_date BETWEEN :start AND :end
+                  {state}
+                  {clause}
+                ORDER BY m.due_date, e.employee_number
+                LIMIT {LIMIT + 1}
+            """),
+            {
+                "tid": str(tenant_id),
+                "kind": kind,
+                "start": start,
+                "end": end,
+                "today": business_today(),
+                **params,
+            },
+        )
+    ).all()
+    return _respond(
+        title,
+        ["Employee ID", "Name", "Department", "Event", "Due date", "Days left", "Status"],
+        rows,
+        format,
+        slug,
+    )
+
+
+@router.get("/v1/people/reports/probation-due", dependencies=[require_permission("people.write")])
+async def report_probation_due(
+    scope: ScopeDep,
+    tenant_id: TenantDep,
+    session: SessionDep,
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    format: Format = Query(default="json"),
+):
+    return await _milestone_report(
+        scope, tenant_id, session, title="Probation due", slug="probation-due", kind="PROBATION",
+        overdue_only=False, from_date=from_date, to_date=to_date, format=format,
+    )
+
+
+@router.get(
+    "/v1/people/reports/confirmation-overdue", dependencies=[require_permission("people.write")]
+)
+async def report_confirmation_overdue(
+    scope: ScopeDep,
+    tenant_id: TenantDep,
+    session: SessionDep,
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    format: Format = Query(default="json"),
+):
+    return await _milestone_report(
+        scope, tenant_id, session, title="Confirmation overdue", slug="confirmation-overdue",
+        kind="CONFIRMATION", overdue_only=True, from_date=from_date, to_date=to_date, format=format,
+    )
+
+
+@router.get("/v1/people/reports/increment-due", dependencies=[require_permission("people.write")])
+async def report_increment_due(
+    scope: ScopeDep,
+    tenant_id: TenantDep,
+    session: SessionDep,
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    format: Format = Query(default="json"),
+):
+    return await _milestone_report(
+        scope, tenant_id, session, title="Increment due", slug="increment-due", kind="INCREMENT",
+        overdue_only=False, from_date=from_date, to_date=to_date, format=format,
+    )
+
+
+@router.get("/v1/people/reports/contract-expiry", dependencies=[require_permission("people.write")])
+async def report_contract_expiry(
+    scope: ScopeDep,
+    tenant_id: TenantDep,
+    session: SessionDep,
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    format: Format = Query(default="json"),
+):
+    return await _milestone_report(
+        scope, tenant_id, session, title="Contract expiry", slug="contract-expiry",
+        kind="CONTRACT_RENEWAL", overdue_only=False, from_date=from_date, to_date=to_date,
+        format=format,
     )

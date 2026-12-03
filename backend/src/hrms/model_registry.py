@@ -86,6 +86,16 @@ RELATIONS = {
     },
     "assignment_managers": {"assignment_id": "assignments", "manager_employment_id": "employments"},
     "personnel_actions": {"employment_id": "employments"},
+    "lifecycle_policies": {
+        "legal_entity_id": "legal_entities",
+        "created_by": "user_accounts",
+        "updated_by": "user_accounts",
+    },
+    "lifecycle_milestones": {
+        "employment_id": "employments",
+        "owner_user_id": "user_accounts",
+        "personnel_action_id": "personnel_actions",
+    },
     "employment_spells": {"employment_id": "employments", "created_by": "user_accounts"},
     "leave_separation_rules": {
         "legal_entity_id": "legal_entities",
@@ -276,6 +286,8 @@ _STRICT_TABLES = {
     "payslip_templates",
     "reminder_rules",
     "reminder_outbox",
+    "lifecycle_policies",
+    "lifecycle_milestones",
 }
 _NULLABLE_TIMESTAMPS = {
     "created_at",

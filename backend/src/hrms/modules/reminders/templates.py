@@ -43,6 +43,10 @@ TRIGGER_VARIABLES: dict[str, dict[str, str]] = {
     "WORK_ANNIVERSARY": {"years": "Years of service", "joining_date": "Date of joining"},
     "NEW_JOINER": {"joining_date": "Date of joining"},
     "EXIT": {"last_day": "Last working day"},
+    "PROBATION_DUE": {"due_date": "Date probation ends"},
+    "CONFIRMATION_DUE": {"due_date": "Date confirmation is due"},
+    "INCREMENT_DUE": {"due_date": "Date of the next increment"},
+    "CONTRACT_EXPIRY": {"due_date": "Date the contract ends"},
 }
 GROUP_VARIABLES: dict[str, str] = {
     "company_name": "Company name",
@@ -349,6 +353,71 @@ DEFAULTS: dict[str, dict[str, str]] = {
             "Thank you, {first_name}",
             "Thank you for everything you did at {company_name}. We wish you all the best for "
             "what comes next.",
+        ),
+    },
+    "PROBATION_DUE": {
+        "subject": "Probation ending ({count})",
+        "body_html": _heads_up(
+            "⏳",
+            "Probation ending",
+            "{count} colleague(s) reach the end of probation.",
+            _line("📅 Probation ends {when} · {due_date}"),
+            "Confirm them, or extend probation, before the date.",
+        ),
+        "employee_subject": "Your probation ends {when}",
+        "employee_body_html": _greeting(
+            "⏳",
+            "Hello {first_name}",
+            "Your probation at {company_name} ends {when}. "
+            "Your manager will confirm the next step.",
+        ),
+    },
+    "CONFIRMATION_DUE": {
+        "subject": "Confirmation due ({count})",
+        "body_html": _heads_up(
+            "✅",
+            "Confirmation due",
+            "{count} colleague(s) are due for confirmation.",
+            _line("📅 Confirmation due {when} · {due_date}"),
+            "Record the confirmation, or an exception, so it does not stay overdue.",
+        ),
+        "employee_subject": "Your confirmation is due {when}",
+        "employee_body_html": _greeting(
+            "✅",
+            "Hello {first_name}",
+            "Your confirmation at {company_name} is due {when}.",
+        ),
+    },
+    "INCREMENT_DUE": {
+        "subject": "Increment due ({count})",
+        "body_html": _heads_up(
+            "📈",
+            "Increment due",
+            "{count} colleague(s) are due an increment.",
+            _line("📅 Increment due {when} · {due_date}"),
+            "Review pay before the date. Someone on notice is left out.",
+        ),
+        "employee_subject": "Your increment review is {when}",
+        "employee_body_html": _greeting(
+            "📈",
+            "Hello {first_name}",
+            "Your increment review at {company_name} is {when}.",
+        ),
+    },
+    "CONTRACT_EXPIRY": {
+        "subject": "Contracts ending ({count})",
+        "body_html": _heads_up(
+            "📄",
+            "Contracts ending",
+            "{count} contract(s) are coming to an end.",
+            _line("📅 Contract ends {when} · {due_date}"),
+            "Renew the contract, or plan the exit, before the date.",
+        ),
+        "employee_subject": "Your contract ends {when}",
+        "employee_body_html": _greeting(
+            "📄",
+            "Hello {first_name}",
+            "Your contract with {company_name} ends {when}.",
         ),
     },
 }

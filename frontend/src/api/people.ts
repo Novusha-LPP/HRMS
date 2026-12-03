@@ -61,7 +61,7 @@ export interface MyProfile {
 export type PersonnelActionType =
   | "HIRE" | "REHIRE" | "TRANSFER" | "PROMOTION" | "DEMOTION" | "CONFIRM"
   | "EXTEND_PROBATION" | "PLACE_ON_NOTICE" | "SEPARATION" | "CHANGE_MANAGER"
-  | "CHANGE_GRADE" | "CHANGE_COST_CENTRE" | "CHANGE_JOB";
+  | "CHANGE_GRADE" | "CHANGE_COST_CENTRE" | "CHANGE_JOB" | "INCREMENT" | "CONTRACT_RENEWAL";
 
 export interface PersonnelActionChanges {
   org_unit_id?: string;
@@ -75,6 +75,7 @@ export interface PersonnelActionChanges {
   probation_extended_until?: string;
   expected_last_working_day?: string;
   last_working_day?: string;
+  contract_end_date?: string;
   note?: string;
 }
 
@@ -330,7 +331,9 @@ export const companyTransferApi = {
   }) => api.post<{ from_employment_id: string; to_employment_id: string; employee_number: string; leave_mode: string }>("/v1/people/transfers", body),
 };
 
-export type LifecycleReportKind = "rejoins" | "company-transfers" | "separation-settlements";
+export type LifecycleReportKind =
+  | "rejoins" | "company-transfers" | "separation-settlements"
+  | "probation-due" | "confirmation-overdue" | "increment-due" | "contract-expiry";
 
 export interface ReportTable {
   title: string;
@@ -343,6 +346,10 @@ const REPORT_PATH: Record<LifecycleReportKind, string> = {
   rejoins: "/v1/people/reports/rejoins",
   "company-transfers": "/v1/people/reports/company-transfers",
   "separation-settlements": "/v1/leave/reports/separation-settlements",
+  "probation-due": "/v1/people/reports/probation-due",
+  "confirmation-overdue": "/v1/people/reports/confirmation-overdue",
+  "increment-due": "/v1/people/reports/increment-due",
+  "contract-expiry": "/v1/people/reports/contract-expiry",
 };
 
 export const lifecycleReportsApi = {

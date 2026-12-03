@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Column
+from sqlalchemy import ARRAY, Column, SmallInteger
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -62,6 +62,25 @@ class PersonnelActionType(enum.StrEnum):
     CHANGE_COST_CENTRE = "CHANGE_COST_CENTRE"
     # A new designation (job title) that isn't a promotion (§7 "Designation change").
     CHANGE_JOB = "CHANGE_JOB"
+    # A pay increment that is not a promotion, and a contract that is given a new end date.
+    INCREMENT = "INCREMENT"
+    CONTRACT_RENEWAL = "CONTRACT_RENEWAL"
+
+
+class LifecycleMilestoneKind(enum.StrEnum):
+    PROBATION = "PROBATION"
+    CONFIRMATION = "CONFIRMATION"
+    INCREMENT = "INCREMENT"
+    PROMOTION = "PROMOTION"
+    CONTRACT_RENEWAL = "CONTRACT_RENEWAL"
+
+
+class LifecycleMilestoneStatus(enum.StrEnum):
+    UPCOMING = "UPCOMING"
+    DUE_SOON = "DUE_SOON"
+    OVERDUE = "OVERDUE"
+    COMPLETED = "COMPLETED"
+    EXCEPTION = "EXCEPTION"
 
 
 class RejoinMode(enum.StrEnum):
@@ -176,6 +195,12 @@ class Employment(SQLModel, table=True):
     # Service is counted from here (leave eligibility, gratuity). Equal to hire_date until a
     # "start fresh" rejoin moves it; NULL only on rows written before the column existed.
     continuity_start_date: date | None = Field(default=None)
+    # Dates the lifecycle board and its reminders count from. NULL until a hire (or a later
+    # personnel action) sets them; a rejoin replaces them.
+    probation_end_date: date | None = Field(default=None)
+    confirmation_date: date | None = Field(default=None)
+    contract_end_date: date | None = Field(default=None)
+    next_increment_date: date | None = Field(default=None)
     current_spell_no: int = Field(default=1)
     recorded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     recorded_by: UUID | None = Field(default=None)
@@ -298,4 +323,55 @@ class PersonnelAction(SQLModel, table=True):
     failure_reason: str | None = Field(default=None, max_length=500)
     recorded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     recorded_by: UUID | None = Field(default=None)
+    version: int = Field(default=0)
+
+
+class LifecyclePolicy(SQLModel, table=True):
+    """Default probation length, increment cycle and reminder offsets for a company and worker type.
+
+    A blank company applies to every company; a blank employee type applies to every type.
+    The more specific row wins.
+    """
+
+    __tablename__ = "lifecycle_policies"
+
+    tenant_id: UUID = Field(primary_key=True)
+    id: UUID = Field(primary_key=True)
+    legal_entity_id: UUID | None = Field(default=None)
+    # Free label, the same vocabulary as assignments.worker_type (PERMANENT, CONTRACT, …).
+    employee_type: str | None = Field(default=None, max_length=50)
+    probation_days: int = Field(default=180)
+    increment_cycle_months: int = Field(default=12)
+    reminder_offsets: list[int] = Field(
+        default_factory=lambda: [30, 15, 7],
+        sa_column=Column(ARRAY(SmallInteger), nullable=False),
+    )
+    version: int = Field(default=0)
+    created_by: UUID | None = Field(default=None)
+    updated_by: UUID | None = Field(default=None)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
+
+
+class LifecycleMilestone(SQLModel, table=True):
+    """One dated lifecycle event for an employment: probation end, confirmation, and so on.
+
+    COMPLETED and EXCEPTION stay as recorded. The other statuses are recomputed from the due
+    date whenever the board is read, so an item that slips past its date stays visible as
+    OVERDUE until someone completes it or marks an exception.
+    """
+
+    __tablename__ = "lifecycle_milestones"
+
+    tenant_id: UUID = Field(primary_key=True)
+    id: UUID = Field(primary_key=True)
+    employment_id: UUID = Field(index=True)
+    kind: str = Field(max_length=30)
+    due_date: date
+    status: str = Field(default=LifecycleMilestoneStatus.UPCOMING, max_length=20)
+    owner_user_id: UUID | None = Field(default=None)
+    personnel_action_id: UUID | None = Field(default=None)
+    exception_reason: str | None = Field(default=None, max_length=500)
+    completed_at: datetime | None = Field(default=None)
+    recorded_at: datetime = Field(default_factory=lambda: datetime.now(UTC), nullable=False)
     version: int = Field(default=0)
