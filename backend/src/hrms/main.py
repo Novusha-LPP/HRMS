@@ -31,6 +31,7 @@ from hrms.modules.approvals.router import router as approvals_router
 from hrms.modules.branding.router import router as branding_router
 from hrms.modules.corrections.router import router as corrections_router
 from hrms.modules.dashboard.router import router as dashboard_router
+from hrms.modules.exit.router import router as exit_router
 from hrms.modules.integrations.admin import employee_router as integration_employee_router
 from hrms.modules.integrations.admin import router as integration_admin_router
 from hrms.modules.integrations.router import router as integrations_router
@@ -127,6 +128,7 @@ app.include_router(prior_service_router)
 app.include_router(transfer_router)
 app.include_router(lifecycle_reports_router)
 app.include_router(lifecycle_router)
+app.include_router(exit_router)
 app.include_router(time_router)
 app.include_router(time_register_router)
 app.include_router(time_marking_router)

@@ -198,6 +198,11 @@ TAGS_METADATA: list[dict[str, str]] = [
         "transfers, promotions and separations, and can be dated in the future.",
     },
     {
+        "name": "Exit",
+        "description": "Resignation, notice, clearance, exit interview, full-and-final settlement "
+        "and relieving or experience letters.",
+    },
+    {
         "name": "Onboarding",
         "description": "Checklist templates, and onboarding cases for new hires.",
     },
@@ -302,7 +307,7 @@ TAG_GROUPS: list[dict[str, Any]] = [
     {"name": "Access", "tags": ["Auth", "Users", "Preferences"]},
     {
         "name": "Core HR",
-        "tags": ["Organisation", "People", "Onboarding", "Employee KYC", "Reminders"],
+        "tags": ["Organisation", "People", "Exit", "Onboarding", "Employee KYC", "Reminders"],
     },
     {"name": "Pay", "tags": ["Payroll", "Branding"]},
     {

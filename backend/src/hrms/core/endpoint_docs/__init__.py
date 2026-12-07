@@ -22,11 +22,13 @@ from hrms.core.endpoint_docs import (
     time,
     workflows,
 )
+from hrms.core.endpoint_docs import exit as exit_docs
 
 ENDPOINT_DOCS: dict[str, tuple[str, str]] = {}
 for _module in (
     access,
     core_hr,
+    exit_docs,
     branding,
     payroll,
     time,

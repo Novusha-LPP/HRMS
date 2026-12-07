@@ -30,6 +30,7 @@ const OpeningDetailPage = lazy(() => import("./pages/OpeningDetailPage").then(m 
 const DailyAnalysisPage = lazy(() => import("./pages/DailyAnalysisPage").then(m => ({ default: m.DailyAnalysisPage })));
 const RemindersPage = lazy(() => import("./pages/RemindersPage").then(m => ({ default: m.RemindersPage })));
 const EmployeeLifecyclePage = lazy(() => import("./pages/EmployeeLifecyclePage").then(m => ({ default: m.EmployeeLifecyclePage })));
+const ExitManagementPage = lazy(() => import("./pages/ExitManagementPage").then(m => ({ default: m.ExitManagementPage })));
 const AttendanceGroupsPage = lazy(() => import("./pages/AttendanceGroupsPage").then(m => ({ default: m.AttendanceGroupsPage })));
 const MarkAttendancePage = lazy(() => import("./pages/MarkAttendancePage").then(m => ({ default: m.MarkAttendancePage })));
 const AttendanceRegisterPage = lazy(() => import("./pages/AttendanceRegisterPage").then(m => ({ default: m.AttendanceRegisterPage })));
@@ -125,6 +126,7 @@ export default function App() {
                               <Route path="/dashboard" element={<DashboardPage />} />
                               <Route path="/employees" element={<EmployeePage />} />
                               <Route path="/lifecycle" element={<EmployeeLifecyclePage />} />
+                              <Route path="/exit" element={<ExitManagementPage />} />
                               <Route path="/team" element={<MyTeamPage />} />
                               <Route path="/daily-analysis" element={<DailyAnalysisPage />} />
                               <Route path="/kyc" element={<Navigate to="/profile?tab=kyc" replace />} />

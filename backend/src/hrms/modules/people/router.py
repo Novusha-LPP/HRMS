@@ -1339,7 +1339,13 @@ async def _apply_personnel_action_change(
         emp.employment_state = EmploymentState.ACTIVE
     elif action_type == PersonnelActionType.PLACE_ON_NOTICE:
         emp.employment_state = EmploymentState.NOTICE
+        from hrms.modules.exit.service import ensure_case_for_notice
+
+        await ensure_case_for_notice(session, tenant_id, emp, pa)
     elif action_type == PersonnelActionType.SEPARATION:
+        from hrms.modules.exit.service import assert_can_separate, complete_case_for_separation
+
+        await assert_can_separate(session, tenant_id, emp.id)
         emp.employment_state = EmploymentState.SEPARATED
         emp.separation_date = pa.effective_date
         spell = await spells.close_current_spell(
@@ -1354,6 +1360,7 @@ async def _apply_personnel_action_change(
         if current:
             current.effective_to = pa.effective_date
             session.add(current)
+        await complete_case_for_separation(session, tenant_id, emp, pa)
 
     session.add(emp)
     await session.flush()

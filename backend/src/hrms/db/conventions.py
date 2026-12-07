@@ -213,6 +213,8 @@ DOMAINS: dict[str, str | tuple[str, ...]] = {
     "personnel_actions.type": "hrms.modules.people.models:PersonnelActionType",
     "lifecycle_milestones.kind": "hrms.modules.people.models:LifecycleMilestoneKind",
     "lifecycle_milestones.status": "hrms.modules.people.models:LifecycleMilestoneStatus",
+    "exit_cases.status": "hrms.modules.exit.models:ExitCaseStatus",
+    "exit_cases.fnf_status": "hrms.modules.exit.models:FnfStatus",
     # VOID: a correction row cancelling an earlier punch (time/register.py)
     "punches.punch_type": ("hrms.modules.time.models:PunchType", "VOID"),
     "punches.source": "hrms.modules.time.models:PunchSource",
