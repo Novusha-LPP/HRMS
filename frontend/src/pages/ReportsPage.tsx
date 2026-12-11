@@ -4,6 +4,7 @@ import { Download, Play, Trash2, FileBarChart, Plus, MoreHorizontal } from "luci
 import { reportsApi } from "../api/reports";
 import type { ReportDef, RunResult, FilterSpec } from "../api/reports";
 import { ReportBuilder, MODULES, FilterRow } from "../components/reports/ReportBuilder";
+import { ReportCatalogue } from "../components/reports/ReportCatalogue";
 import { ResultTable } from "../components/reports/ResultTable";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Tabs } from "../components/ui/Tabs";
@@ -58,7 +59,7 @@ export function ReportsPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const [tab, setTab] = useState<"saved" | "builder">("saved");
+  const [tab, setTab] = useState<"catalogue" | "saved" | "builder">("catalogue");
   const [result, setResult] = useState<RunResult | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ReportDef | null>(null);
@@ -110,23 +111,24 @@ export function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Run built-in reports or build your own from attendance, people and onboarding data."
-        actions={canBuild && tab === "saved" ? <button className="btn-primary" onClick={() => setTab("builder")}><Plus size={15} /> New report</button> : undefined}
+        description="Browse the report catalogue, run saved reports, or build your own."
+        actions={canBuild && tab !== "builder" ? <button className="btn-primary" onClick={() => setTab("builder")}><Plus size={15} /> New report</button> : undefined}
       />
 
-      {canBuild && (
-        <Tabs
-          className="mb-6"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: "saved", label: "Saved reports", count: reports?.length },
-            { value: "builder", label: "Report builder" },
-          ]}
-        />
-      )}
+      <Tabs
+        className="mb-6"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "catalogue", label: "Report catalogue" },
+          { value: "saved", label: "Saved reports", count: reports?.length },
+          ...(canBuild ? [{ value: "builder" as const, label: "Report builder" }] : []),
+        ]}
+      />
 
-      {tab === "saved" ? (
+      {tab === "catalogue" ? (
+        <ReportCatalogue />
+      ) : tab === "saved" ? (
         <div className="space-y-6">
           {isError ? (
             <Notice title="Couldn’t load reports" action={<button className="btn-secondary btn-sm" onClick={() => refetch()}>Retry</button>}>
