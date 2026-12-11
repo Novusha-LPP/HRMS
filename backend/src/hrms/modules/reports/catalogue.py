@@ -2005,7 +2005,7 @@ def _apply_ctc(row: dict[str, Any], amounts: dict[str, tuple[Decimal | None, boo
 async def _salary_rows(
     session: AsyncSession, tenant_id: UUID, raw: list[dict[str, Any]], spec: Spec
 ) -> list[dict[str, Any]]:
-    ids = [str(item) for row in raw if (item := _as_uuid(row.get("compensation_id")))]
+    ids = [str(comp_id) for row in raw if (comp_id := _as_uuid(row.get("compensation_id")))]
     amounts = await _ctc_map(session, tenant_id, ids)
     built: list[dict[str, Any]] = []
     for row in raw:
@@ -2092,7 +2092,7 @@ def _secret(record: EmployeeKycRecord | None, name: str) -> str | None:
 async def _pf_rows(
     session: AsyncSession, tenant_id: UUID, raw: list[dict[str, Any]], spec: Spec
 ) -> list[dict[str, Any]]:
-    uuids = [item for row in raw if (item := _as_uuid(row.get("employment_uuid")))]
+    uuids = [emp_id for row in raw if (emp_id := _as_uuid(row.get("employment_uuid")))]
     by_emp: dict[UUID, EmployeeKycRecord] = {}
     if uuids:
         records = (
@@ -2102,10 +2102,10 @@ async def _pf_rows(
                 .where(col(EmployeeKycRecord.employment_id).in_(uuids))
             )
         ).scalars().all()
-        for record in records:
-            current = by_emp.get(record.employment_id)
-            if current is None or record.updated_at >= current.updated_at:
-                by_emp[record.employment_id] = record
+        for found in records:
+            current = by_emp.get(found.employment_id)
+            if current is None or found.updated_at >= current.updated_at:
+                by_emp[found.employment_id] = found
     rates = await _statutory_rates(session, tenant_id)
     built: list[dict[str, Any]] = []
     for row in raw:

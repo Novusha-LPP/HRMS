@@ -553,7 +553,7 @@ for (const mode of ["light", "dark"] as const) {
     if (palette.id !== "ember-sand") await audit(page, testInfo, `${label}-mobile-sidebar`);
     await screenshot(page, testInfo, `${label}-mobile-sidebar`);
     await page.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Employees", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Employee Master", exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main", exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     if (palette.id !== "ember-sand") await audit(page, testInfo, `${label}-mobile-employees`);

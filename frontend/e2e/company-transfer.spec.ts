@@ -93,7 +93,7 @@ test("1 · HR records earlier service and sees what it counts for", async ({ pag
 test("2 · HR moves them to a sister company and the leave goes with them", async ({ page, request }) => {
   await signIn(page, s.email);
   await openProfile(page, s.name);
-  await page.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Move to another company" }).click();
 
   const dialog = page.getByRole("dialog");

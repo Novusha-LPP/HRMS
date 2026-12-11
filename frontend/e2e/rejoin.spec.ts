@@ -57,7 +57,7 @@ async function openProfile(page: Page, name: string) {
 }
 
 async function chooseAction(page: Page, label: string) {
-  await page.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
   await page.getByRole("menuitem", { name: label }).click();
 }
 

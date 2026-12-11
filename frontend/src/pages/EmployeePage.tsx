@@ -602,7 +602,7 @@ export function EmployeePage() {
         <section className="card p-4">
           <p className="text-[13px] font-semibold text-fg">Quick links</p>
           <div className="mt-2 flex flex-col items-start gap-1">
-            {canPlace && <button type="button" className="btn-ghost btn-sm px-0" onClick={() => setAdding(true)}>Add employee</button>}
+            {canPlace && <button type="button" className="btn-ghost btn-sm px-0" onClick={() => setAdding(true)}>Add an employee</button>}
             <button type="button" className="btn-ghost btn-sm px-0" onClick={() => toast.info("Bulk upload isn’t available", "Add employees one at a time.")}>Bulk upload</button>
             <button type="button" className="btn-ghost btn-sm px-0" onClick={() => toast.info("Open an employee", "Use More → Transfer on their row.")}>Employee transfer</button>
             <Link to="/reports" className="btn-ghost btn-sm px-0">Employee reports</Link>
