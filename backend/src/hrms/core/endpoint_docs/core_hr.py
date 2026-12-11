@@ -535,6 +535,11 @@ Needs `kyc.read`.
 - `search` matches the employee number or name.
 """,
     ),
+    "list_statutory_records": (
+        "List employee PF, UAN and ESIC numbers",
+        "UAN, PF and ESIC numbers for employees in the caller's scope, with each person's KYC "
+        "status. Needs `kyc.read`.",
+    ),
     "get_employee_kyc": (
         "Get an employee's KYC record",
         """
