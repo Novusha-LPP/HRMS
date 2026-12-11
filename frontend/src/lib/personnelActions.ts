@@ -2,7 +2,7 @@
 
 export type ActionKind =
   | "PROMOTION" | "CHANGE_JOB" | "CHANGE_MANAGER" | "CONFIRM" | "EXTEND_PROBATION"
-  | "PLACE_ON_NOTICE" | "SEPARATION" | "REHIRE";
+  | "PLACE_ON_NOTICE" | "SEPARATION" | "REHIRE" | "INCREMENT" | "CONTRACT_RENEWAL";
 
 interface ActionMeta {
   menu: string;
@@ -74,6 +74,20 @@ export const ACTION_META: Record<ActionKind, ActionMeta> = {
     reasons: [["REJOINING", "Rejoining"], ["SEASONAL_RETURN", "Seasonal return"]],
     reasonRequired: false,
   },
+  INCREMENT: {
+    menu: "Record increment", title: "Increment", submit: "Record increment", success: "Increment recorded",
+    description: "Records a pay increment that is not a promotion. The next increment is scheduled one cycle later.",
+    dateLabel: "Effective from",
+    reasons: [["ANNUAL", "Annual increment"], ["MERIT", "Merit"], ["CORRECTION", "Correction"]],
+    reasonRequired: false,
+  },
+  CONTRACT_RENEWAL: {
+    menu: "Renew contract", title: "Contract renewal", submit: "Renew contract", success: "Contract renewed",
+    description: "Gives the contract a new end date. The previous end date is closed.",
+    dateLabel: "Renewed from",
+    reasons: [["RENEWAL", "Renewal"], ["EXTENSION", "Extension"], ["NEW_TERMS", "New terms"]],
+    reasonRequired: false,
+  },
 };
 
 const ALL_REASON_LABELS = new Map(Object.values(ACTION_META).flatMap((m) => m.reasons));
@@ -90,6 +104,8 @@ export function actionsFor(state: string, placed: boolean): ActionKind[] {
   const list: ActionKind[] = [];
   if (state === "PROBATION") list.push("CONFIRM", "EXTEND_PROBATION");
   if (placed) list.push("PROMOTION", "CHANGE_JOB", "CHANGE_MANAGER");
+  if (placed && (state === "ACTIVE" || state === "PROBATION")) list.push("INCREMENT");
+  if (placed && state !== "NOTICE" && state !== "SEPARATED") list.push("CONTRACT_RENEWAL");
   if (state === "ACTIVE" || state === "PROBATION" || state === "ON_HOLD") list.push("PLACE_ON_NOTICE");
   list.push("SEPARATION");
   return list;

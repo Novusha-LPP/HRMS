@@ -95,8 +95,10 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   leave_approvals: CalendarCheck, corrections: TimerReset, overtime: Timer,
   personnel_actions: ListChecks, failed_actions: TriangleAlert, kyc: ShieldCheck,
   onboarding: ClipboardCheck, statutory: IdCard, passports: Plane,
+  probation_due: Hourglass, confirmation_due: UserCheck, increment_due: Award,
+  contract_due: IdCard, lifecycle_overdue: TriangleAlert,
 };
-const URGENT = new Set(["failed_actions", "leave_approvals", "corrections"]);
+const URGENT = new Set(["failed_actions", "leave_approvals", "corrections", "lifecycle_overdue"]);
 const CHANGE_LABEL: Record<string, string> = {
   TRANSFER: "Transfer", PROMOTION: "Promotion", DEMOTION: "Demotion", CONFIRM: "Confirmation",
   EXTEND_PROBATION: "Probation extension", PLACE_ON_NOTICE: "Notice", SEPARATION: "Separation",
@@ -353,7 +355,7 @@ export function HRMSDashboardView() {
           </Panel>
     ),
     lifecycle: (
-          <Panel span="col-span-12 sm:col-span-6 lg:col-span-4" title="Employee Lifecycle" link={{ to: "/employees", label: "View All" }}>
+          <Panel span="col-span-12 sm:col-span-6 lg:col-span-4" title="Employee Lifecycle" link={{ to: "/lifecycle", label: "View All" }}>
             {loading ? <Loading /> : (
               <div className="flex-1 space-y-3 p-4">
                 {[
@@ -361,6 +363,9 @@ export function HRMSDashboardView() {
                   { label: "On Notice", count: num(life.on_notice), icon: Hourglass, color: "bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400" },
                   { label: "Confirmed This Month", count: num(life.confirmed_this_month), icon: UserCheck, color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400" },
                   { label: "Promoted This Month", count: num(life.promoted_this_month), icon: Award, color: "bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400" },
+                  { label: "Probation Due", count: num(life.probation_due), icon: Hourglass, color: "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400" },
+                  { label: "Increment Due", count: num(life.increment_due), icon: Award, color: "bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400" },
+                  { label: "Overdue", count: num(life.overdue), icon: TriangleAlert, color: "bg-orange-50 text-orange-600 dark:bg-orange-950 dark:text-orange-400" },
                 ].map((it) => (
                   <div key={it.label} className="flex items-center justify-between rounded-xl border border-line bg-surface p-3">
                     <div className="flex items-center gap-3">

@@ -149,6 +149,19 @@ class KycEmployeeListItem(BaseModel):
     updated_at: datetime | None = None
 
 
+class StatutoryRecordItem(BaseModel):
+    employment_id: str
+    employee_number: str
+    employee_name: str
+    department: str | None = None
+    designation: str | None = None
+    uan_number: str | None = None
+    pf_number: str | None = None
+    esi_number: str | None = None
+    kyc_status: str
+    version: int = 0
+
+
 class KycSummaryStats(BaseModel):
     total_employees: int
     verified_count: int

@@ -1,6 +1,8 @@
 import { api, type Versioned } from "./client";
 
-export type ReminderTrigger = "BIRTHDAY" | "WORK_ANNIVERSARY" | "NEW_JOINER" | "EXIT";
+export type ReminderTrigger =
+  | "BIRTHDAY" | "WORK_ANNIVERSARY" | "NEW_JOINER" | "EXIT"
+  | "PROBATION_DUE" | "CONFIRMATION_DUE" | "INCREMENT_DUE" | "CONTRACT_EXPIRY";
 export type ReminderFrequency = "SAME_DAY" | "ONE_DAY_BEFORE" | "CONTINUOUS" | "ALTERNATE_DAYS" | "CUSTOM";
 export type Audience = "EMPLOYEE" | "TEAM";
 

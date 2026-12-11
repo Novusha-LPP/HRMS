@@ -68,6 +68,52 @@ function attendanceFilename(disposition: string | null, filters: FilterSpec[]) {
   return "AttendanceReport.xlsx";
 }
 
+export interface CatalogueReport {
+  key: string;
+  name: string;
+  category: string;
+  description: string;
+  statuses: string[];
+  requires: string | null;
+  filters: {
+    dates: boolean;
+    department: boolean;
+    employee: boolean;
+    designation: boolean;
+    status: boolean;
+  };
+}
+
+export interface CatalogueColumn {
+  field: string;
+  label: string;
+}
+
+export interface CatalogueResult {
+  key: string;
+  name: string;
+  columns: CatalogueColumn[];
+  rows: Record<string, unknown>[];
+  total_rows: number;
+  truncated: boolean;
+}
+
+export interface CatalogueOptions {
+  departments: string[];
+  designations: string[];
+  employees: { id: string; employee_number: string; name: string }[];
+}
+
+export interface CatalogueRunBody {
+  date_from?: string | null;
+  date_to?: string | null;
+  department?: string | null;
+  employment_id?: string | null;
+  designation?: string | null;
+  status?: string | null;
+  search?: string | null;
+}
+
 export const reportsApi = {
   meta: (module: string) => api.get<ReportMeta>(`/v1/reports/meta/${module}`),
   list:  (ownerType?: string) => {
@@ -105,4 +151,8 @@ export const reportsApi = {
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   },
+  catalogue: () => api.get<CatalogueReport[]>("/v1/reports/catalogue"),
+  catalogueOptions: () => api.get<CatalogueOptions>("/v1/reports/catalogue/options"),
+  runCatalogue: (key: string, body: CatalogueRunBody) =>
+    api.post<CatalogueResult>(`/v1/reports/catalogue/${encodeURIComponent(key)}/run`, body),
 };

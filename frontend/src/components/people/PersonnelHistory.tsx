@@ -14,6 +14,7 @@ const LABEL: Record<string, string> = {
   DEMOTION: "Demotion", CONFIRM: "Confirmed", EXTEND_PROBATION: "Probation extended",
   PLACE_ON_NOTICE: "Notice started", SEPARATION: "Separation", CHANGE_MANAGER: "Manager change",
   CHANGE_GRADE: "Grade change", CHANGE_COST_CENTRE: "Cost centre change", CHANGE_JOB: "Designation change",
+  INCREMENT: "Increment", CONTRACT_RENEWAL: "Contract renewed",
 };
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -28,6 +29,7 @@ function detail(a: PersonnelActionListItem): string | null {
   if (a.type === "EXTEND_PROBATION" && c.probation_extended_until) return `Until ${formatDateOnly(c.probation_extended_until)}`;
   if (a.type === "PLACE_ON_NOTICE" && c.expected_last_working_day) return `Expected last day ${formatDateOnly(c.expected_last_working_day)}`;
   if (a.type === "SEPARATION" && c.last_working_day) return `Last working day ${formatDateOnly(c.last_working_day)}`;
+  if (a.type === "CONTRACT_RENEWAL" && c.contract_end_date) return `Contract ends ${formatDateOnly(c.contract_end_date)}`;
   return null;
 }
 

@@ -11,6 +11,10 @@ const KINDS: { value: LifecycleReportKind; label: string }[] = [
   { value: "rejoins", label: "People who rejoined" },
   { value: "separation-settlements", label: "Leave settled for leavers" },
   { value: "company-transfers", label: "Moves between companies" },
+  { value: "probation-due", label: "Probation due" },
+  { value: "confirmation-overdue", label: "Confirmation overdue" },
+  { value: "increment-due", label: "Increment due" },
+  { value: "contract-expiry", label: "Contract expiry" },
 ];
 
 /** What happened when people left, came back or moved, for any period, as a table or a file. */

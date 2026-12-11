@@ -41,10 +41,14 @@ WITH RECURSIVE units AS (
     SELECT c.id FROM org_units c JOIN units u ON c.parent_id = u.id WHERE c.tenant_id = :tid
 )
 SELECT e.id AS employment_id, e.hire_date, e.separation_date, e.continuity_start_date,
+       e.employment_state, e.probation_end_date, e.confirmation_date,
+       e.contract_end_date, e.next_increment_date,
        p.date_of_birth, p.legal_first_name, p.legal_last_name, p.preferred_name,
        ou.name AS department, j.title AS designation,
        ua.email AS email, mua.email AS manager_email,
-       mp.legal_first_name AS manager_first, mp.legal_last_name AS manager_last
+       mp.legal_first_name AS manager_first, mp.legal_last_name AS manager_last,
+       lm.probation_milestone_status, lm.confirmation_milestone_status,
+       lm.increment_milestone_status, lm.contract_milestone_status
 FROM employments e
 JOIN persons p ON p.tenant_id = e.tenant_id AND p.id = e.person_id
 LEFT JOIN assignments a ON a.tenant_id = e.tenant_id AND a.employment_id = e.id
@@ -61,6 +65,31 @@ LEFT JOIN employments me ON me.tenant_id = am.tenant_id AND me.id = am.manager_e
 LEFT JOIN persons mp ON mp.tenant_id = me.tenant_id AND mp.id = me.person_id
 LEFT JOIN user_accounts ua ON ua.tenant_id = e.tenant_id AND ua.employment_id = e.id
 LEFT JOIN user_accounts mua ON mua.tenant_id = me.tenant_id AND mua.employment_id = me.id
+LEFT JOIN LATERAL (
+    SELECT
+      CASE
+        WHEN BOOL_OR(kind = 'PROBATION' AND status IN ('UPCOMING', 'DUE_SOON', 'OVERDUE'))
+          THEN 'OPEN'
+        WHEN BOOL_OR(kind = 'PROBATION' AND status = 'EXCEPTION') THEN 'EXCEPTION'
+      END AS probation_milestone_status,
+      CASE
+        WHEN BOOL_OR(kind = 'CONFIRMATION' AND status IN ('UPCOMING', 'DUE_SOON', 'OVERDUE'))
+          THEN 'OPEN'
+        WHEN BOOL_OR(kind = 'CONFIRMATION' AND status = 'EXCEPTION') THEN 'EXCEPTION'
+      END AS confirmation_milestone_status,
+      CASE
+        WHEN BOOL_OR(kind = 'INCREMENT' AND status IN ('UPCOMING', 'DUE_SOON', 'OVERDUE'))
+          THEN 'OPEN'
+        WHEN BOOL_OR(kind = 'INCREMENT' AND status = 'EXCEPTION') THEN 'EXCEPTION'
+      END AS increment_milestone_status,
+      CASE
+        WHEN BOOL_OR(kind = 'CONTRACT_RENEWAL' AND status IN ('UPCOMING', 'DUE_SOON', 'OVERDUE'))
+          THEN 'OPEN'
+        WHEN BOOL_OR(kind = 'CONTRACT_RENEWAL' AND status = 'EXCEPTION') THEN 'EXCEPTION'
+      END AS contract_milestone_status
+    FROM lifecycle_milestones lm
+    WHERE lm.tenant_id = e.tenant_id AND lm.employment_id = e.id AND lm.status <> 'COMPLETED'
+) lm ON TRUE
 WHERE e.tenant_id = :tid AND e.archived_at IS NULL AND p.archived_at IS NULL
   AND {still_here}
   AND (CAST(:le AS uuid) IS NULL OR e.legal_entity_id = CAST(:le AS uuid))
@@ -70,7 +99,20 @@ WHERE e.tenant_id = :tid AND e.archived_at IS NULL AND p.archived_at IS NULL
 # last day itself and needs a date to be set).
 STILL_HERE = "(e.separation_date IS NULL OR e.separation_date > :today)"
 STILL_HERE_EXIT = "e.separation_date IS NOT NULL AND e.separation_date >= :today"
-ONE_OFF = {ReminderTrigger.NEW_JOINER, ReminderTrigger.EXIT}
+ONE_OFF = {
+    ReminderTrigger.NEW_JOINER,
+    ReminderTrigger.EXIT,
+    ReminderTrigger.PROBATION_DUE,
+    ReminderTrigger.CONFIRMATION_DUE,
+    ReminderTrigger.INCREMENT_DUE,
+    ReminderTrigger.CONTRACT_EXPIRY,
+}
+_MILESTONE_STATUS: dict[str, str] = {
+    ReminderTrigger.PROBATION_DUE: "probation_milestone_status",
+    ReminderTrigger.CONFIRMATION_DUE: "confirmation_milestone_status",
+    ReminderTrigger.INCREMENT_DUE: "increment_milestone_status",
+    ReminderTrigger.CONTRACT_EXPIRY: "contract_milestone_status",
+}
 
 
 def _name(first: str | None, last: str | None) -> str:
@@ -106,7 +148,32 @@ def _origin(row: dict, trigger: str) -> date | None:
         return row["continuity_start_date"] or row["hire_date"]
     if trigger == ReminderTrigger.NEW_JOINER:
         return row["hire_date"]
-    return row["separation_date"]
+    if trigger == ReminderTrigger.EXIT:
+        return row["separation_date"]
+    if trigger == ReminderTrigger.PROBATION_DUE:
+        return row.get("probation_end_date")
+    if trigger == ReminderTrigger.CONFIRMATION_DUE:
+        return None if row.get("confirmation_date") else row.get("probation_end_date")
+    if trigger == ReminderTrigger.INCREMENT_DUE:
+        return row.get("next_increment_date")
+    if trigger == ReminderTrigger.CONTRACT_EXPIRY:
+        return row.get("contract_end_date")
+    return None
+
+
+def _lifecycle_skipped(row: dict, trigger: str) -> bool:
+    """Notice and resignation pause increments; an exception or a finished event is not reminded."""
+    state = row.get("employment_state")
+    if trigger == ReminderTrigger.PROBATION_DUE and state != "PROBATION":
+        return True
+    if trigger == ReminderTrigger.CONFIRMATION_DUE and state != "PROBATION":
+        return True
+    if trigger == ReminderTrigger.INCREMENT_DUE and state in {"NOTICE", "SEPARATED"}:
+        return True
+    if trigger == ReminderTrigger.CONTRACT_EXPIRY and state == "SEPARATED":
+        return True
+    key = _MILESTONE_STATUS.get(trigger)
+    return bool(key and row.get(key) == "EXCEPTION")
 
 
 def due_on(rows: list[dict], rule: ReminderRule, day: date) -> list[dict]:
@@ -116,7 +183,7 @@ def due_on(rows: list[dict], rule: ReminderRule, day: date) -> list[dict]:
     people = []
     for row in rows:
         origin = _origin(row, rule.trigger)
-        if origin is None:
+        if origin is None or _lifecycle_skipped(row, rule.trigger):
             continue
         if rule.trigger in ONE_OFF:
             if origin < day or (origin - day).days not in offsets:
@@ -149,8 +216,10 @@ def due_on(rows: list[dict], rule: ReminderRule, day: date) -> list[dict]:
             person["joining_date"] = origin.isoformat()
         elif rule.trigger == ReminderTrigger.NEW_JOINER:
             person["joining_date"] = origin.isoformat()
-        else:
+        elif rule.trigger == ReminderTrigger.EXIT:
             person["last_day"] = origin.isoformat()
+        elif rule.trigger in _MILESTONE_STATUS:
+            person["due_date"] = origin.isoformat()
         people.append(person)
     return sorted(people, key=lambda p: (p["event_date"], p["full_name"]))
 
@@ -200,8 +269,10 @@ def person_values(person: dict, trigger: str) -> dict[str, str]:
         values["joining_date"] = _long(date.fromisoformat(person["joining_date"]))
     elif trigger == ReminderTrigger.NEW_JOINER:
         values["joining_date"] = _long(date.fromisoformat(person["joining_date"]))
-    else:
+    elif trigger == ReminderTrigger.EXIT:
         values["last_day"] = _long(date.fromisoformat(person["last_day"]))
+    elif trigger in _MILESTONE_STATUS and person.get("due_date"):
+        values["due_date"] = _long(date.fromisoformat(person["due_date"]))
     return values
 
 

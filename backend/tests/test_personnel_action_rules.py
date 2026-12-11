@@ -63,6 +63,17 @@ async def test_separation_then_rehire(api):
     assert await _state(client, emp["id"]) == "NOTICE"
     assert (await _act(client, emp["id"], "PLACE_ON_NOTICE")).status_code == 409
 
+    # Notice opens an exit case. Separation stays blocked until the checklist is cleared.
+    listed = (await ok(client, "GET", "/v1/exits", params={"q": emp["employee_number"]}))["items"]
+    detail = await ok(client, "GET", f"/v1/exits/{listed[0]['id']}")
+    for item in detail["clearance"]:
+        await ok(
+            client,
+            "PUT",
+            f"/v1/exits/{listed[0]['id']}/clearance/{item['id']}",
+            json={"status": "CLEARED"},
+        )
+
     assert (await _act(client, emp["id"], "SEPARATION", reason="RESIGNATION")).status_code == 201
     assert await _state(client, emp["id"]) == "SEPARATED"
 

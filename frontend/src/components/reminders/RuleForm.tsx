@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { Cake, Eye, LogOut, PartyPopper, RotateCcw, Send, Trash2, UserPlus, X } from "lucide-react";
+import { Cake, Eye, FileText, Hourglass, LogOut, PartyPopper, RotateCcw, Send, Trash2, TrendingUp, UserCheck, UserPlus, X } from "lucide-react";
 import {
   remindersApi,
   type Audience, type ReminderFrequency, type ReminderRule, type ReminderRuleInput, type ReminderTrigger,
@@ -14,7 +14,10 @@ import { Segmented } from "../ui/Tabs";
 import { useToast, errorMessage } from "../ui/Toast";
 import { WordingEditor } from "./WordingEditor";
 
-const EVENT_ICON = { BIRTHDAY: Cake, WORK_ANNIVERSARY: PartyPopper, NEW_JOINER: UserPlus, EXIT: LogOut } as const;
+const EVENT_ICON = {
+  BIRTHDAY: Cake, WORK_ANNIVERSARY: PartyPopper, NEW_JOINER: UserPlus, EXIT: LogOut,
+  PROBATION_DUE: Hourglass, CONFIRMATION_DUE: UserCheck, INCREMENT_DUE: TrendingUp, CONTRACT_EXPIRY: FileText,
+} as const;
 const DAY_CHOICES = [0, 1, 2, 3, 5, 7, 14, 30];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const hhmm = (time: string) => time.slice(0, 5);

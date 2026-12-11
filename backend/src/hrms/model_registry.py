@@ -17,6 +17,7 @@ from hrms.modules.approvals import models as approvals  # noqa: F401
 from hrms.modules.branding import models as branding  # noqa: F401
 from hrms.modules.corrections import models as corrections  # noqa: F401
 from hrms.modules.dashboard import models as dashboard  # noqa: F401
+from hrms.modules.exit import models as exit_cases  # noqa: F401
 from hrms.modules.kernel import models as kernel  # noqa: F401
 from hrms.modules.kyc import models as kyc  # noqa: F401
 from hrms.modules.leave import models as leave  # noqa: F401
@@ -86,6 +87,17 @@ RELATIONS = {
     },
     "assignment_managers": {"assignment_id": "assignments", "manager_employment_id": "employments"},
     "personnel_actions": {"employment_id": "employments"},
+    "lifecycle_policies": {
+        "legal_entity_id": "legal_entities",
+        "created_by": "user_accounts",
+        "updated_by": "user_accounts",
+    },
+    "lifecycle_milestones": {
+        "employment_id": "employments",
+        "owner_user_id": "user_accounts",
+        "personnel_action_id": "personnel_actions",
+    },
+    "exit_cases": {"employment_id": "employments", "created_by": "user_accounts"},
     "employment_spells": {"employment_id": "employments", "created_by": "user_accounts"},
     "leave_separation_rules": {
         "legal_entity_id": "legal_entities",
@@ -276,6 +288,9 @@ _STRICT_TABLES = {
     "payslip_templates",
     "reminder_rules",
     "reminder_outbox",
+    "lifecycle_policies",
+    "lifecycle_milestones",
+    "exit_cases",
 }
 _NULLABLE_TIMESTAMPS = {
     "created_at",

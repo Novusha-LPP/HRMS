@@ -1,14 +1,14 @@
 import { findPossibleDuplicates } from "../lib/rejoin";
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { differenceInMonths, format } from "date-fns";
 import { formatDateOnly } from "../lib/dates";
 import {
   Download, Plus, Search, X, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Users,
   Mail, MapPin, Briefcase, Building2, CalendarDays, Hash, UserRound, SearchX, ArrowLeftRight,
-  Landmark, Cake, Shield, ChevronDown, Layers, Armchair, KeyRound, IndianRupee,
+  Landmark, Cake, Shield, ChevronDown, Layers, Armchair, KeyRound, IndianRupee, Upload, Eye, Pencil, MoreHorizontal,
 } from "lucide-react";
 import { peopleApi, personnelActionsApi } from "../api/people";
 import { integrationsApi } from "../api/integrations";
@@ -40,6 +40,8 @@ import { usePopover } from "../components/ui/Popover";
 import { AccessSection } from "../components/users/AccessPanel";
 import { payrollApi } from "../api/payroll";
 import { EmployeeSalarySection } from "../components/payroll/EmployeeSalarySection";
+import { DocumentsSection, LifecycleSection, PersonalContactSection, SalarySection } from "../components/people/EmployeeRecordSections";
+import { kycApi } from "../api/kyc";
 import { inr } from "../lib/money";
 
 interface Row {
@@ -55,6 +57,7 @@ interface Row {
   designation?: string;
   location?: string;
   hireDate: string;
+  separationDate?: string;
   dateOfBirth?: string;
   gender?: string;
   type?: string;
@@ -74,6 +77,7 @@ interface Row {
 }
 
 type StatusTab = "ALL" | "ACTIVE" | "PROBATION" | "ON_NOTICE" | "INACTIVE";
+type MasterStatus = "ALL" | "ACTIVE" | "ON_NOTICE" | "PROBATION" | "CONTRACT" | "EXITED";
 type SortKey = "name" | "hireDate";
 
 // The API's state is NOTICE; the tab is called ON_NOTICE.
@@ -96,6 +100,8 @@ function toRow(e: Employment, name: string, company?: string, dob?: string | nul
     email: e.email ?? undefined,
     role: e.role ?? undefined,
     hireDate: e.hire_date,
+    separationDate: e.separation_date ?? undefined,
+    type: e.service_stage ?? undefined,
     dateOfBirth: dob ?? e.date_of_birth ?? undefined,
     gender: gender ?? e.gender ?? undefined,
     state: e.employment_state,
@@ -144,7 +150,9 @@ function downloadCsv(rows: Row[]) {
 export function EmployeePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState<StatusTab>("ALL");
+  const toast = useToast();
+  const [status, setStatus] = useState<MasterStatus>("ALL");
+  const [moreId, setMoreId] = useState<string | null>(null);
   // Deep links (?company=… from the dashboard, ?new=1 from a quick action) seed the initial state once.
   const [company, setCompany] = useState(() => params.get("company") ?? "");
   const [dept, setDept] = useState("");
@@ -239,8 +247,14 @@ export function EmployeePage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const matchesStatus = (r: Row) => {
+      if (status === "ALL") return true;
+      if (status === "CONTRACT") return (r.stage ?? "").toUpperCase().includes("CONTRACT");
+      if (status === "EXITED") return r.state === "SEPARATED";
+      return bucket(r.state) === status;
+    };
     const out = rows.filter((r) =>
-      (status === "ALL" || bucket(r.state) === status) &&
+      matchesStatus(r) &&
       (!company || r.company === company) &&
       (!dept || r.department === dept) &&
       (!type || r.type === type) &&
@@ -260,6 +274,36 @@ export function EmployeePage() {
   const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.has(r.id));
 
   const resetFilters = () => { setStatus("ALL"); setCompany(""); setDept(""); setType(""); setSearch(""); };
+  const thisMonth = (iso?: string) => {
+    if (!iso) return false;
+    const d = new Date(iso.includes("T") ? iso : `${iso}T00:00:00`);
+    const now = new Date();
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  };
+  const metrics = {
+    total: rows.length,
+    joiners: rows.filter((r) => thisMonth(r.hireDate) && r.state !== "SEPARATED").length,
+    exits: rows.filter((r) => thisMonth(r.separationDate)).length,
+    probation: rows.filter((r) => r.state === "PROBATION").length,
+    contract: rows.filter((r) => (r.stage ?? "").toUpperCase().includes("CONTRACT")).length,
+  };
+  const summary = [
+    { label: "Active", n: counts.ACTIVE, color: "rgb(var(--success))" },
+    { label: "On notice", n: counts.ON_NOTICE, color: "rgb(var(--warning))" },
+    { label: "On hold", n: rows.filter((r) => r.state === "ON_HOLD").length, color: "rgb(var(--info))" },
+    { label: "Exited", n: rows.filter((r) => r.state === "SEPARATED").length, color: "rgb(var(--fg-subtle))" },
+  ];
+  const summaryTotal = summary.reduce((s, p) => s + p.n, 0) || 1;
+  let sweep = 0;
+  const donut = summary.map((p) => {
+    const start = sweep;
+    sweep += (p.n / summaryTotal) * 360;
+    return `${p.color} ${start}deg ${sweep}deg`;
+  }).join(", ");
+  const headcount = departments
+    .map((name) => ({ name, n: rows.filter((r) => r.department === name && r.state !== "SEPARATED").length }))
+    .sort((a, b) => b.n - a.n);
+  const headMax = Math.max(1, ...headcount.map((d) => d.n));
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "hireDate" ? "desc" : "asc" }));
   const toggleRow = (id: string) =>
@@ -277,12 +321,18 @@ export function EmployeePage() {
   return (
     <>
       <PageHeader
-        title="Employees"
-        description={(user?.legalEntities.length ?? 0) > 1 ? `Everyone employed across ${user?.tenantName} companies.` : "Everyone employed here."}
+        title="Employee Master"
+        description="Central employee record from joining through exit."
         actions={
           <>
+            <button
+              className="btn-secondary"
+              onClick={() => toast.info("Bulk import isn’t available", "Add employees one at a time with Add employee.")}
+            >
+              <Upload size={15} /> Import
+            </button>
             <button className="btn-secondary" onClick={() => downloadCsv(filtered)} disabled={!filtered.length}>
-              <Download size={15} /> Export
+              <Download size={15} /> Export (CSV)
             </button>
             {canPlace && (
               <button className="btn-primary" onClick={() => setAdding(true)}>
@@ -292,6 +342,21 @@ export function EmployeePage() {
           </>
         }
       />
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {[
+          ["Total employees", metrics.total],
+          ["New joiners (this month)", metrics.joiners],
+          ["Exits (this month)", metrics.exits],
+          ["On probation", metrics.probation],
+          ["Contract employees", metrics.contract],
+        ].map(([label, value]) => (
+          <article key={String(label)} className="card border-t-[3px] border-t-brand-500 px-4 py-3">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-fg">{emps.isPending ? "—" : value}</p>
+          </article>
+        ))}
+      </div>
 
       {emps.isError && (
         <div className="mb-4">
@@ -304,27 +369,14 @@ export function EmployeePage() {
         </div>
       )}
 
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="card overflow-hidden">
-        <div className="px-5 pt-1">
-          <Tabs
-            value={status}
-            onChange={setStatus}
-            items={[
-              { value: "ALL", label: "All", count: emps.isPending ? undefined : counts.ALL },
-              { value: "ACTIVE", label: "Active", count: emps.isPending ? undefined : counts.ACTIVE },
-              { value: "PROBATION", label: "Probation", count: emps.isPending ? undefined : counts.PROBATION },
-              { value: "ON_NOTICE", label: "On notice", count: emps.isPending ? undefined : counts.ON_NOTICE },
-              { value: "INACTIVE", label: "Inactive", count: emps.isPending ? undefined : counts.INACTIVE },
-            ]}
-          />
-        </div>
-
         <div className="flex flex-col gap-2 border-b border-line px-5 py-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-xs">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
             <input
               className="input pl-9"
-              placeholder="Search name, ID or company"
+              placeholder="Search name, ID or email"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search employees"
@@ -348,8 +400,16 @@ export function EmployeePage() {
               {types.map((t) => <option key={t}>{t}</option>)}
             </select>
           )}
+          <select className="input sm:w-40" value={status} onChange={(e) => setStatus(e.target.value as MasterStatus)} aria-label="Status">
+            <option value="ALL">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="ON_NOTICE">On notice</option>
+            <option value="PROBATION">On probation</option>
+            <option value="CONTRACT">Contract</option>
+            <option value="EXITED">Exited</option>
+          </select>
           {hasFilters && (
-            <button className="btn-ghost btn-sm" onClick={resetFilters}><X size={13} /> Clear</button>
+            <button className="btn-ghost btn-sm" onClick={resetFilters}><X size={13} /> Reset</button>
           )}
           <span className="text-xs text-fg-subtle sm:ml-auto">{filtered.length} {filtered.length === 1 ? "person" : "people"}</span>
         </div>
@@ -410,7 +470,7 @@ export function EmployeePage() {
                   </th>
                   {types.length > 0 && <th className="hidden xl:table-cell">Type</th>}
                   <th>Status</th>
-                  <th className="w-8" />
+                  <th className="w-28">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -444,7 +504,24 @@ export function EmployeePage() {
                     <td className="whitespace-nowrap tabular-nums">{format(new Date(r.hireDate), "d MMM yyyy")}</td>
                     {types.length > 0 && <td className="hidden xl:table-cell">{r.type ?? "—"}</td>}
                     <td><StatusBadge status={r.state} /></td>
-                    <td><ChevronRight size={15} className="text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" /></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-0.5">
+                        <button type="button" className="btn-icon" aria-label={`View ${r.name}`} onClick={() => setDetail(r)}><Eye size={14} /></button>
+                        <button type="button" className="btn-icon" aria-label={`Edit ${r.name}`} onClick={() => setDetail(r)}><Pencil size={14} /></button>
+                        <div className="relative">
+                          <button type="button" className="btn-icon" aria-label={`More actions for ${r.name}`} onClick={() => setMoreId((id) => id === r.id ? null : r.id)}>
+                            <MoreHorizontal size={14} />
+                          </button>
+                          {moreId === r.id && canPlace && r.state !== "SEPARATED" && (
+                            <div className="popover absolute right-0 z-20 mt-1 w-44">
+                              <button type="button" className="menu-item w-full" onClick={() => { setMoreId(null); setTransferring(r); }}>
+                                Transfer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -482,6 +559,58 @@ export function EmployeePage() {
         )}
       </div>
 
+      <aside className="grid gap-4">
+        <section className="card p-4">
+          <p className="text-[13px] font-semibold text-fg">Employee summary</p>
+          <div className="mt-3 flex items-center gap-4">
+            <div
+              className="h-20 w-20 shrink-0 rounded-full"
+              style={{ background: `conic-gradient(${donut})` }}
+              role="img"
+              aria-label="Employees by status"
+            />
+            <ul className="space-y-1 text-[12px] text-fg-muted">
+              {summary.map((p) => (
+                <li key={p.label} className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                    {p.label}
+                  </span>
+                  <span className="tabular-nums font-medium text-fg">{p.n}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <section className="card p-4">
+          <p className="text-[13px] font-semibold text-fg">Department-wise headcount</p>
+          <ul className="mt-3 space-y-2">
+            {headcount.length === 0 ? <li className="text-xs text-fg-subtle">No departments yet.</li> : headcount.slice(0, 6).map((d) => (
+              <li key={d.name}>
+                <div className="mb-0.5 flex justify-between text-[11px] text-fg-muted">
+                  <span className="truncate">{d.name}</span>
+                  <span className="tabular-nums">{d.n}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-brand-500" style={{ width: `${(d.n / headMax) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Link to="/reports" className="btn-ghost btn-sm mt-3 px-0">View full report</Link>
+        </section>
+        <section className="card p-4">
+          <p className="text-[13px] font-semibold text-fg">Quick links</p>
+          <div className="mt-2 flex flex-col items-start gap-1">
+            {canPlace && <button type="button" className="btn-ghost btn-sm px-0" onClick={() => setAdding(true)}>Add an employee</button>}
+            <button type="button" className="btn-ghost btn-sm px-0" onClick={() => toast.info("Bulk upload isn’t available", "Add employees one at a time.")}>Bulk upload</button>
+            <button type="button" className="btn-ghost btn-sm px-0" onClick={() => toast.info("Open an employee", "Use More → Transfer on their row.")}>Employee transfer</button>
+            <Link to="/reports" className="btn-ghost btn-sm px-0">Employee reports</Link>
+          </div>
+        </section>
+      </aside>
+      </div>
+
       <EmployeeSheet
         key={detail?.id ?? "none"}
         row={detail}
@@ -504,7 +633,7 @@ export function EmployeePage() {
   );
 }
 
-type EmployeeSheetTab = "overview" | "attendance" | "kyc" | "access" | "workflow" | "payroll";
+type EmployeeSheetTab = "overview" | "personal" | "lifecycle" | "salary" | "documents" | "attendance" | "kyc" | "access" | "workflow" | "payroll";
 
 function EmployeeSheet({
   row,
@@ -535,7 +664,7 @@ function EmployeeSheet({
   const canEditAttendance = !!user?.permissions.some((p) => p === "*" || p === "corrections.write");
   const [activeTab, setActiveTab] = useState<EmployeeSheetTab>(() => {
     const requested = params.get("tab") as EmployeeSheetTab | null;
-    return requested && ["overview", "attendance", "kyc", "access", "workflow", "payroll"].includes(requested)
+    return requested && ["overview", "personal", "lifecycle", "salary", "documents", "attendance", "kyc", "access", "workflow", "payroll"].includes(requested)
       ? requested
       : "overview";
   });
@@ -547,6 +676,12 @@ function EmployeeSheet({
     enabled: !!row && canReadPayroll,
   });
   const currentSalary = compQuery.data?.current ?? null;
+  const kycQuery = useQuery({
+    queryKey: ["kyc", row?.id],
+    queryFn: () => kycApi.getEmployeeKyc(row!.id),
+    enabled: !!row,
+  });
+  const pendingDocs = (kycQuery.data?.documents ?? []).filter((d) => d.status === "PENDING").length;
 
   const fields = row
     ? [
@@ -657,17 +792,44 @@ function EmployeeSheet({
     >
       {row && (
         <div className="space-y-6">
-          <div className="flex items-center gap-4">
-            <Avatar name={row.name} size="xl" employmentId={row.id} viewable />
-            <div className="min-w-0">
-              <p className="truncate text-lg font-semibold tracking-tight text-fg">{row.name}</p>
-              <p className="truncate text-[13px] text-fg-muted">{row.designation ?? row.stage ?? "—"}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <StatusBadge status={row.state} />
-                {row.type && <span className="badge badge-neutral">{row.type}</span>}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-4">
+              <Avatar name={row.name} size="xl" employmentId={row.id} viewable />
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold tracking-tight text-fg">{row.name}</p>
+                <p className="truncate text-[13px] text-fg-muted">{[row.designation, row.department].filter(Boolean).join(" · ") || "—"}</p>
+                <p className="mt-1 text-xs text-fg-subtle">
+                  {row.employeeNumber} · {row.state.replaceAll("_", " ")} · Joined {format(new Date(row.hireDate), "d MMM yyyy")}
+                </p>
               </div>
-              {(canPlace || isSelf) && <ProfilePhotoControl employmentId={row.id} className="mt-3" />}
             </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary btn-sm" onClick={onClose}>← Employee list</button>
+              {canPlace && !isSelf && row.state !== "SEPARATED" && (
+                <button type="button" className="btn-secondary btn-sm" onClick={onTransfer}>Edit basic details</button>
+              )}
+              <button type="button" className="btn-primary btn-sm" onClick={() => setActiveTab("kyc")}>Edit full profile</button>
+            </div>
+          </div>
+          {(canPlace || isSelf) && <ProfilePhotoControl employmentId={row.id} />}
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <article className="rounded-xl border border-line px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-wide text-fg-subtle">Current CTC</p>
+              <p className="mt-1 text-sm font-semibold text-fg">{canReadPayroll ? (currentSalary ? inr(currentSalary.annual_ctc) : "Not set") : "—"}</p>
+            </article>
+            <article className="rounded-xl border border-line px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-wide text-fg-subtle">Employment status</p>
+              <p className="mt-1"><StatusBadge status={row.state} /></p>
+            </article>
+            <article className="rounded-xl border border-line px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-wide text-fg-subtle">Probation</p>
+              <p className="mt-1 text-sm font-semibold text-fg">{row.state === "PROBATION" ? "On probation" : "Not on probation"}</p>
+            </article>
+            <article className="rounded-xl border border-line px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-wide text-fg-subtle">Documents awaiting approval</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-fg">{kycQuery.isPending ? "—" : pendingDocs}</p>
+            </article>
           </div>
 
           <Tabs<EmployeeSheetTab>
@@ -679,6 +841,10 @@ function EmployeeSheet({
             }}
             items={[
               { value: "overview", label: "Employment overview" },
+              { value: "personal", label: "Personal & contact" },
+              { value: "lifecycle", label: "Employment lifecycle" },
+              ...(canReadPayroll ? [{ value: "salary" as const, label: "Salary & increments" }] : []),
+              { value: "documents", label: "Letters & documents" },
               { value: "attendance", label: "Attendance" },
               { value: "kyc", label: "KYC & Documents" },
               ...(canReadPayroll ? [{ value: "payroll" as const, label: "Payroll" }] : []),
@@ -757,6 +923,31 @@ function EmployeeSheet({
               {canPlace && !isSelf && row.personId && <PriorServiceSection personId={row.personId} />}
             </>
           )}
+          {activeTab === "personal" && (
+            <PersonalContactSection
+              employmentId={row.id}
+              employeeNumber={row.employeeNumber}
+              name={row.name}
+              email={row.email}
+              dateOfBirth={row.dateOfBirth}
+              gender={row.gender}
+            />
+          )}
+          {activeTab === "lifecycle" && (
+            <LifecycleSection
+              employmentId={row.id}
+              company={row.company}
+              department={row.department}
+              designation={row.designation}
+              manager={row.manager}
+              location={row.location}
+              stage={row.stage}
+              hireDate={row.hireDate}
+              state={row.state}
+            />
+          )}
+          {activeTab === "salary" && canReadPayroll && <SalarySection employmentId={row.id} canRead={canReadPayroll} />}
+          {activeTab === "documents" && <DocumentsSection employmentId={row.id} canVerify={canPlace} />}
           {activeTab === "attendance" && (
             <AttendanceRegister
               key={row.id}

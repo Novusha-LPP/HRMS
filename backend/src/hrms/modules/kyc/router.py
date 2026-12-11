@@ -46,6 +46,7 @@ from hrms.modules.kyc.schemas import (
     KycRecordResponse,
     KycRecordUpdateRequest,
     KycSummaryStats,
+    StatutoryRecordItem,
     VerifyDocumentRequest,
     VerifyOverallKycRequest,
 )
@@ -602,6 +603,65 @@ async def list_employees_kyc(
         )
 
     return items
+
+
+@router.get(
+    "/statutory",
+    response_model=list[StatutoryRecordItem],
+    summary="List employee PF, UAN, and ESIC numbers for HR",
+)
+async def list_statutory_records(
+    tenant_id: TenantDep,
+    session: SessionDep,
+    scope: ScopeDep,
+) -> list[StatutoryRecordItem]:
+    """Return UAN, PF, and ESIC numbers for all visible employees."""
+    kyc_scope = scope.for_permission("kyc.read")
+    flt, params = kyc_scope.employment_filter_sql("e")
+    rows = await session.execute(
+        text(f"""
+            SELECT
+                e.id AS employment_id,
+                e.employee_number,
+                p.legal_first_name || ' ' || p.legal_last_name AS employee_name,
+                ou.name AS department,
+                j.title AS designation
+            FROM employments e
+            JOIN persons p ON p.tenant_id = e.tenant_id AND p.id = e.person_id
+            LEFT JOIN assignments a ON a.tenant_id = e.tenant_id AND a.employment_id = e.id
+              AND (a.effective_to IS NULL OR a.effective_to > CURRENT_DATE)
+              AND a.effective_from <= CURRENT_DATE
+            LEFT JOIN org_units ou ON ou.tenant_id = a.tenant_id AND ou.id = a.org_unit_id
+            LEFT JOIN jobs j ON j.tenant_id = a.tenant_id AND j.id = a.job_id
+            WHERE e.tenant_id = CAST(:tid AS uuid)
+              AND e.archived_at IS NULL
+              {flt}
+            ORDER BY employee_name ASC
+        """),
+        {"tid": str(tenant_id), **params},
+    )
+    emp_rows = rows.all()
+    kyc_records = (
+        await session.execute(
+            select(EmployeeKycRecord).where(EmployeeKycRecord.tenant_id == tenant_id)
+        )
+    ).scalars().all()
+    by_emp = {rec.employment_id: rec for rec in kyc_records}
+    return [
+        StatutoryRecordItem(
+            employment_id=to_typed_id("employment", r[0]),
+            employee_number=r[1],
+            employee_name=r[2],
+            department=r[3],
+            designation=r[4],
+            uan_number=by_emp[r[0]].uan_number if r[0] in by_emp else None,
+            pf_number=by_emp[r[0]].pf_number if r[0] in by_emp else None,
+            esi_number=by_emp[r[0]].esi_number if r[0] in by_emp else None,
+            kyc_status=by_emp[r[0]].status if r[0] in by_emp else KycStatus.NOT_SUBMITTED,
+            version=by_emp[r[0]].version if r[0] in by_emp else 0,
+        )
+        for r in emp_rows
+    ]
 
 
 @router.get(

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { BellRing, Cake, LogOut, PartyPopper, Pencil, Plus, UserPlus } from "lucide-react";
+import { BellRing, Cake, FileText, Hourglass, LogOut, PartyPopper, Pencil, Plus, TrendingUp, UserCheck, UserPlus } from "lucide-react";
 import { remindersApi, type ReminderRule, type ReminderRuleInput } from "../api/reminders";
 import { orgApi } from "../api/org";
 import { TRIGGERS, describeRule } from "../lib/reminders";
@@ -12,7 +12,10 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 import { useToast, errorMessage } from "../components/ui/Toast";
 import { RuleForm } from "../components/reminders/RuleForm";
 
-const ICON = { BIRTHDAY: Cake, WORK_ANNIVERSARY: PartyPopper, NEW_JOINER: UserPlus, EXIT: LogOut } as const;
+const ICON = {
+  BIRTHDAY: Cake, WORK_ANNIVERSARY: PartyPopper, NEW_JOINER: UserPlus, EXIT: LogOut,
+  PROBATION_DUE: Hourglass, CONFIRMATION_DUE: UserCheck, INCREMENT_DUE: TrendingUp, CONTRACT_EXPIRY: FileText,
+} as const;
 
 /** Ready-made starting points for the empty page: each opens the form already filled in. */
 const QUICK_STARTS: { title: string; help: string; preset: Partial<ReminderRuleInput> }[] = [

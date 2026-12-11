@@ -267,6 +267,60 @@ is changed.
         "days), with old and new employee IDs and companies and whether leave was carried over "
         "or settled. `format=csv` downloads it as a spreadsheet file.",
     ),
+    "report_probation_due": (
+        "Report: probation due",
+        "Probation end dates in the range (default: the last 90 days) that are still open. "
+        "`format=csv` downloads the file. Only people the caller can see are included.",
+    ),
+    "report_confirmation_overdue": (
+        "Report: confirmation overdue",
+        "Confirmations whose due date is in the range and has already passed, and that have not "
+        "been completed or marked as an exception. `format=csv` downloads the file.",
+    ),
+    "report_increment_due": (
+        "Report: increment due",
+        "Increment dates in the range that are still open. Someone on notice is not listed, "
+        "because that increment is paused. `format=csv` downloads the file.",
+    ),
+    "report_contract_expiry": (
+        "Report: contract expiry",
+        "Contract end dates in the range that are still open. `format=csv` downloads the file.",
+    ),
+    "list_lifecycle_milestones": (
+        "List lifecycle milestones",
+        """
+Probation, confirmation, increment, promotion and contract dates for people the caller can see.
+
+With no `status`, the table lists milestones that are due within 30 days (`DUE_SOON`) or
+already overdue. `status=UPCOMING` lists only dates in the next 60 days; later dates stay
+saved but hidden. The summary cards count that same filtered set. The chart's open bar uses
+the same 60-day window. A date that has passed stays `OVERDUE` until it is completed or
+marked as an exception.
+`format=csv` downloads the filtered table.
+""",
+    ),
+    "create_lifecycle_milestone": (
+        "Add a lifecycle milestone",
+        "Records one open milestone. Refused (`409`) when that event is already open, or when "
+        "the employment has ended.",
+    ),
+    "mark_lifecycle_exception": (
+        "Mark a lifecycle milestone as an exception",
+        "Parks the milestone with a reason. It leaves the due and overdue counts and stays on "
+        "the board as an exception. A completed milestone is refused (`409`).",
+    ),
+    "get_lifecycle_policy": (
+        "Read the lifecycle policy",
+        "The probation length, increment cycle and reminder offsets that apply. A company row "
+        "wins over the tenant-wide row, and a worker-type row wins over a blank type. With no "
+        "row saved, the defaults are 180 days, 12 months and offsets 30, 15 and 7.",
+    ),
+    "save_lifecycle_policy": (
+        "Save the lifecycle policy",
+        "Creates or replaces the policy for the given company and worker type. Leave the company "
+        "blank only when you manage every company. Send the `version` you last read; a mismatch "
+        "is `409`.",
+    ),
     "preview_company_transfer": (
         "Preview a move to another company",
         "Checks whether the person can move to `legal_entity_id` and what it would do: the "
@@ -480,6 +534,11 @@ Needs `kyc.read`.
   or `INCOMPLETE` (not yet submitted, draft, or action required).
 - `search` matches the employee number or name.
 """,
+    ),
+    "list_statutory_records": (
+        "List employee PF, UAN and ESIC numbers",
+        "UAN, PF and ESIC numbers for employees in the caller's scope, with each person's KYC "
+        "status. Needs `kyc.read`.",
     ),
     "get_employee_kyc": (
         "Get an employee's KYC record",

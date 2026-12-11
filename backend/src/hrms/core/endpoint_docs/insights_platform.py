@@ -82,6 +82,21 @@ filter returns `422`, because the export is the full calendar. A report of anoth
 returns `422`.
 """,
     ),
+    "get_catalogue": (
+        "List preset catalogue reports",
+        "The built-in report catalogue: each preset's key, name and category. "
+        "Needs `reports.read`. No company data.",
+    ),
+    "get_catalogue_options": (
+        "Options for catalogue report filters",
+        "Departments, designations and employees the caller can pick in a catalogue filter. "
+        "Needs `reports.read`. Limited to the caller's scope.",
+    ),
+    "run_catalogue_report": (
+        "Run a preset catalogue report",
+        "Runs one preset report by its key and returns the rows in the caller's scope. "
+        "Needs `reports.read`.",
+    ),
     "list_reports": (
         "List saved reports",
         "Built-in (system) and custom report definitions. Filter by `owner_type` to get the "

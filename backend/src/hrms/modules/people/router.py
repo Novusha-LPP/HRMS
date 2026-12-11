@@ -51,6 +51,7 @@ from hrms.modules.integrations.ownership import (
 )
 from hrms.modules.kernel.models import UserAccount
 from hrms.modules.leave.separation import settle_on_separation
+from hrms.modules.people import lifecycle as people_lifecycle
 from hrms.modules.people import rejoin, spells
 from hrms.modules.people.models import (
     Assignment,
@@ -118,6 +119,12 @@ _ALLOWED_FROM: dict[PersonnelActionType, set[str]] = {
         EmploymentState.ON_HOLD,
     },
     PersonnelActionType.REHIRE: {EmploymentState.SEPARATED},
+    PersonnelActionType.INCREMENT: {EmploymentState.ACTIVE, EmploymentState.PROBATION},
+    PersonnelActionType.CONTRACT_RENEWAL: {
+        EmploymentState.ACTIVE,
+        EmploymentState.PROBATION,
+        EmploymentState.ON_HOLD,
+    },
 }
 _ACTION_LABEL = {
     PersonnelActionType.CONFIRM: "Confirmation",
@@ -125,6 +132,8 @@ _ACTION_LABEL = {
     PersonnelActionType.PLACE_ON_NOTICE: "Placing on notice",
     PersonnelActionType.SEPARATION: "A separation",
     PersonnelActionType.REHIRE: "A rehire",
+    PersonnelActionType.INCREMENT: "An increment",
+    PersonnelActionType.CONTRACT_RENEWAL: "A contract renewal",
 }
 _STATE_LABEL = {
     EmploymentState.ACTIVE: "confirmed",
@@ -868,6 +877,7 @@ async def create_personnel_action(
     await session.flush()
     if pa.status == PersonnelActionStatus.SCHEDULED:
         await integration_hooks.personnel_action_scheduled(session, tenant_id, pa, emp)
+        await people_lifecycle.on_scheduled(session, tenant_id, emp, pa)
 
     return _pa_response(pa)
 
@@ -881,6 +891,8 @@ _LIFECYCLE_OPERATION: dict[PersonnelActionType, Literal["hire", "job_change", "e
     PersonnelActionType.DEMOTION: "job_change",
     PersonnelActionType.CHANGE_MANAGER: "job_change",
     PersonnelActionType.CHANGE_JOB: "job_change",
+    PersonnelActionType.INCREMENT: "job_change",
+    PersonnelActionType.CONTRACT_RENEWAL: "job_change",
 }
 
 
@@ -931,6 +943,7 @@ async def decide_field_override(session, tenant_id, principal, action_id, action
         )
         if pa.effective_date > business_today():
             pa.status = PersonnelActionStatus.SCHEDULED
+            await people_lifecycle.on_scheduled(session, tenant_id, emp, pa)
         else:
             await _apply_personnel_action(session, tenant_id, pa, emp)
             pa.status = PersonnelActionStatus.APPLIED
@@ -1062,6 +1075,7 @@ async def cancel_personnel_action(
         await approval_flow.finish(session, tenant_id, FIELD_OVERRIDE, pa.id, "CANCELLED")
     pa.status = PersonnelActionStatus.CANCELLED
     session.add(pa)
+    await people_lifecycle.on_cancelled(session, tenant_id, pa)
     await session.flush()
     return _pa_response(pa)
 
@@ -1325,7 +1339,13 @@ async def _apply_personnel_action_change(
         emp.employment_state = EmploymentState.ACTIVE
     elif action_type == PersonnelActionType.PLACE_ON_NOTICE:
         emp.employment_state = EmploymentState.NOTICE
+        from hrms.modules.exit.service import ensure_case_for_notice
+
+        await ensure_case_for_notice(session, tenant_id, emp, pa)
     elif action_type == PersonnelActionType.SEPARATION:
+        from hrms.modules.exit.service import assert_can_separate, complete_case_for_separation
+
+        await assert_can_separate(session, tenant_id, emp.id)
         emp.employment_state = EmploymentState.SEPARATED
         emp.separation_date = pa.effective_date
         spell = await spells.close_current_spell(
@@ -1340,9 +1360,11 @@ async def _apply_personnel_action_change(
         if current:
             current.effective_to = pa.effective_date
             session.add(current)
+        await complete_case_for_separation(session, tenant_id, emp, pa)
 
     session.add(emp)
     await session.flush()
+    await people_lifecycle.on_applied(session, tenant_id, emp, pa)
 
 
 def _pa_response(pa: PersonnelAction) -> PersonnelActionResponse:

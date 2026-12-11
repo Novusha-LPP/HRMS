@@ -62,6 +62,7 @@ erDiagram
     user_accounts ||--o{ job_applications : owner_user_id
     user_accounts ||--o{ kyc_access_log : actor_user_account_id
     user_accounts ||--o{ leave_approval_actions : approver_user_account_id
+    user_accounts ||--o{ lifecycle_milestones : owner_user_id
     platform_admins ||--o{ platform_audit_log : actor_admin_id
     platform_admins ||--o{ platform_password_reset_tokens : admin_id
     user_accounts ||--o{ recruitment_events : actor_user_id
@@ -150,6 +151,7 @@ erDiagram
     legal_entities ||--o{ leave_policy_assignments : legal_entity_id
     org_units ||--o{ leave_policy_assignments : org_unit_id
     legal_entities ||--o{ leave_separation_rules : legal_entity_id
+    legal_entities ||--o{ lifecycle_policies : legal_entity_id
     legal_entities ||--o{ locations : legal_entity_id
     cost_centres ||--o{ org_units : cost_centre_id
     org_units ||--o{ org_units : department_template_id
@@ -260,6 +262,7 @@ erDiagram
     employments ||--o{ employment_spells : employment_id
     legal_entities ||--o{ employments : legal_entity_id
     persons ||--o{ employments : person_id
+    employments ||--o{ exit_cases : employment_id
     employments ||--o{ external_identities : employment_id
     employments ||--o{ holiday_calendar_assignments : employment_id
     employments ||--o{ integration_events : employment_id
@@ -277,6 +280,8 @@ erDiagram
     employments ||--o{ leave_monthly_ledger : employment_id
     employments ||--o{ leave_policy_assignments : employment_id
     employments ||--o{ leave_separation_settlements : employment_id
+    employments ||--o{ lifecycle_milestones : employment_id
+    personnel_actions ||--o{ lifecycle_milestones : personnel_action_id
     employments ||--o{ onboarding_cases : employment_id
     employments ||--o{ org_units : head_employment_id
     employments ||--o{ org_units : lead_employment_id
@@ -891,6 +896,12 @@ erDiagram
         uuid employment_id FK
         uuid created_by FK
     }
+    exit_cases {
+        uuid tenant_id PK
+        uuid id PK
+        uuid employment_id FK
+        uuid created_by FK
+    }
     leave_separation_rules {
         uuid tenant_id PK
         uuid id PK
@@ -907,6 +918,20 @@ erDiagram
         uuid bucket_id FK
         uuid balance_transaction_id FK
         uuid created_by FK
+    }
+    lifecycle_milestones {
+        uuid tenant_id PK
+        uuid id PK
+        uuid employment_id FK
+        uuid owner_user_id FK
+        uuid personnel_action_id FK
+    }
+    lifecycle_policies {
+        uuid tenant_id PK
+        uuid id PK
+        uuid legal_entity_id FK
+        uuid created_by FK
+        uuid updated_by FK
     }
     payslip_templates {
         uuid tenant_id PK
@@ -965,6 +990,7 @@ erDiagram
     legal_entities ||--o{ document_signatories : legal_entity_id
     brand_assets ||--o{ document_signatories : signature_asset_id
     employments ||--o{ employment_spells : employment_id
+    employments ||--o{ exit_cases : employment_id
     leave_types ||--o{ leave_separation_rules : leave_type_id
     legal_entities ||--o{ leave_separation_rules : legal_entity_id
     leave_balance_transactions ||--o{ leave_separation_settlements : balance_transaction_id
@@ -972,6 +998,10 @@ erDiagram
     employments ||--o{ leave_separation_settlements : employment_id
     leave_types ||--o{ leave_separation_settlements : leave_type_id
     employment_spells ||--o{ leave_separation_settlements : spell_id
+    employments ||--o{ lifecycle_milestones : employment_id
+    user_accounts ||--o{ lifecycle_milestones : owner_user_id
+    personnel_actions ||--o{ lifecycle_milestones : personnel_action_id
+    legal_entities ||--o{ lifecycle_policies : legal_entity_id
     legal_entities ||--o{ payslip_templates : legal_entity_id
     document_signatories ||--o{ payslip_templates : signatory_id
     employee_kyc_documents ||--o{ prior_service : document_id
@@ -1025,6 +1055,7 @@ erDiagram
 | `employment_spells` | Other | One stint of an employment: when the person joined and left. A rejoin opens the next stint; the employment record itself is reused. |
 | `employments` | People | A person's employment with one company: the employee record. |
 | `entity_change_log` | Reports, history and jobs | Append-only field-level history of changes to master data. |
+| `exit_cases` | Other | A resignation, its clearance checklist, interview and full-and-final. |
 | `external_identities` | Integrations | An employee's id in a connected app. |
 | `grades` | Organisation | Pay grades or bands, ordered by sequence. |
 | `holiday_calendar_assignments` | Time and attendance | Which calendar an employee, unit, company or the whole tenant follows. One per target at a time; effective_to is inclusive. |
@@ -1059,6 +1090,8 @@ erDiagram
 | `leave_type_bucket_mapping` | Leave | Which bucket each leave type draws from. |
 | `leave_types` | Leave | Kinds of leave and their application rules. |
 | `legal_entities` | Organisation | A company of the tenant: the employer of record. |
+| `lifecycle_milestones` | Other | A dated lifecycle event for one employment. An open event stays on the board, including after its date, until it is completed or marked as an exception. |
+| `lifecycle_policies` | Other | How long probation lasts, how often pay is reviewed, and how many days ahead to remind, for one company and worker type. A blank company or type means all of them. |
 | `locations` | Organisation | A place people work (office, plant, site), optionally tied to a company. |
 | `onboarding_cases` | Onboarding | An onboarding checklist started for one new employee. |
 | `onboarding_items` | Onboarding | One task of an onboarding case and its progress. |

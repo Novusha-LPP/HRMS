@@ -187,6 +187,7 @@ test("an existing saved attendance report exports the complete Excel register wi
   await signIn(page, s.email);
   await page.getByRole("link", { name: "Reports", exact: true }).first().click();
   await expect(page.getByRole("tab", { name: "Attendance & leave" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Saved reports" }).click();
   await page.locator(".card").filter({ has: page.getByText("Monthly Attendance Summary", { exact: true }) })
     .getByRole("button", { name: "Run", exact: true }).click();
   const panel = page.locator(".card").filter({

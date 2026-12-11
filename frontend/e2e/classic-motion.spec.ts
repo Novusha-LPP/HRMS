@@ -221,7 +221,7 @@ for (const phone of [false, true]) for (const mode of ["light", "dark"] as const
         await expect(sidebar).toHaveCSS("width", "240px");
       }
       await page.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Employees", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Employee Master", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Asha Rao", exact: true })).toBeVisible();
       if (phone) await expect(page.locator(".app-sidebar").nth(1)).toHaveCount(0);
       if (reduce) evidence.finalPage = await reducedAudit(page);

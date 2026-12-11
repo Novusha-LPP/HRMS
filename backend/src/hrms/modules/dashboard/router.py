@@ -1291,13 +1291,57 @@ async def hr_dashboard(
                 today=today,
             )
         ]
+        due = await once("lifecycle_due", _lifecycle_due)
         return {
             **dict(row),
             "confirmed_this_month": moved.get("CONFIRM", 0),
             "promoted_this_month": moved.get("PROMOTION", 0),
             "transferred_this_month": moved.get("TRANSFER", 0),
             "longest_on_probation": longest,
+            **due,
         }
+
+    async def _lifecycle_due():
+        """Milestone counts for the lifecycle card and action centre. Same scope as headcount."""
+        found = await one(
+            f"""
+            SELECT
+              COUNT(*) FILTER (WHERE kind = 'PROBATION' AND eff IN ('DUE_SOON', 'OVERDUE'))
+                AS probation_due,
+              COUNT(*) FILTER (WHERE kind = 'CONFIRMATION' AND eff IN ('DUE_SOON', 'OVERDUE'))
+                AS confirmation_due,
+              COUNT(*) FILTER (WHERE kind = 'INCREMENT' AND eff IN ('DUE_SOON', 'OVERDUE'))
+                AS increment_due,
+              COUNT(*) FILTER (WHERE kind = 'PROMOTION' AND eff IN ('DUE_SOON', 'OVERDUE'))
+                AS promotion_due,
+              COUNT(*) FILTER (WHERE kind = 'CONTRACT_RENEWAL' AND eff IN ('DUE_SOON', 'OVERDUE'))
+                AS contract_due,
+              COUNT(*) FILTER (WHERE eff = 'OVERDUE') AS overdue
+            FROM (
+                SELECT m.kind,
+                  CASE
+                    WHEN m.status IN ('COMPLETED', 'EXCEPTION') THEN m.status
+                    WHEN m.due_date < CAST(:today AS date) THEN 'OVERDUE'
+                    WHEN m.due_date <= CAST(:today AS date) + 30 THEN 'DUE_SOON'
+                    ELSE 'UPCOMING'
+                  END AS eff
+                FROM lifecycle_milestones m
+                JOIN employments e ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+                WHERE m.tenant_id = CAST(:tid AS uuid)
+                  {emp_clause}
+            ) counted
+            """,
+            today=today,
+        )
+        keys = (
+            "probation_due",
+            "confirmation_due",
+            "increment_due",
+            "promotion_due",
+            "contract_due",
+            "overdue",
+        )
+        return {key: int(found[key] or 0) for key in keys}
 
     async def _highlights_today():
         today_mmdd = today.strftime("%m-%d")
@@ -1423,6 +1467,7 @@ async def hr_dashboard(
         actions = await once("actions", _actions)
         counts = await once("action_counts", _action_counts)
         statutory = await once("statutory", _statutory)
+        due = await once("lifecycle_due", _lifecycle_due)
         overtime = counts["pending_ot"]
         failed = counts["failed_pa"]
         missing_statutory = max(
@@ -1442,6 +1487,13 @@ async def hr_dashboard(
             ("statutory", "Statutory IDs not on file", missing_statutory, "/employees"),
             ("passports", "Passports expiring in 90 days", statutory["passports_expiring"],
              "/employees"),
+            ("probation_due", "Probation due", due["probation_due"], "/lifecycle?event=PROBATION"),
+            ("confirmation_due", "Confirmation due", due["confirmation_due"],
+             "/lifecycle?event=CONFIRMATION"),
+            ("increment_due", "Increment due", due["increment_due"], "/lifecycle?event=INCREMENT"),
+            ("contract_due", "Contracts expiring", due["contract_due"],
+             "/lifecycle?event=CONTRACT_RENEWAL"),
+            ("lifecycle_overdue", "Lifecycle overdue", due["overdue"], "/lifecycle?status=OVERDUE"),
         ]  # fmt: skip
         return [
             {"key": key, "label": label, "count": count, "link": link}

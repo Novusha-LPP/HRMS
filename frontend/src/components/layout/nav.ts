@@ -2,7 +2,7 @@ import {
   LayoutGrid, NavigationUsers as Users, Clock, NavigationLeave as Umbrella, FilePenLine, ClipboardCheck, BarChart3, ShieldCheck, Building2, UserCheck, BookOpen,
   Briefcase, CalendarCheck, UserCircle as UserRound, IdCard, Wallet, Cable,
 } from "../icons/ThemeIcons";
-import { BellRing, type LucideIcon } from "lucide-react";
+import { BellRing, LogOut, RefreshCw, type LucideIcon } from "lucide-react";
 import type { UserRole } from "../../context/AuthContext";
 import { API_DOCS_URL } from "../../lib/runtimeConfig";
 
@@ -39,6 +39,8 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Workforce",
     items: [
       { to: "/employees", label: "Employees", icon: Users, roles: [...HR_ROLES, "MANAGER"] },
+      { to: "/lifecycle", label: "Employee Lifecycle", icon: RefreshCw, roles: [...HR_ROLES, "MANAGER"] },
+      { to: "/exit", label: "Exit Management", icon: LogOut, roles: [...HR_ROLES, "MANAGER"] },
       { to: "/team", label: "My team", icon: UserRound, roles: ["MANAGER"] },
       { to: "/attendance", label: "Attendance", icon: Clock },
       { to: "/attendance/register", label: "Attendance register", icon: CalendarCheck, roles: [...HR_ROLES, "MANAGER"] },

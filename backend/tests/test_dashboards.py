@@ -91,6 +91,16 @@ async def test_hr_dashboard_never_crashes_for_scoped_callers_and_stays_inside_th
     a_people = await _seed_company(client, engine, tid, company_a, "A", 2, date_of_birth=birthday)
     b_people = await _seed_company(client, engine, tid, company_b, "B", 2, date_of_birth=birthday)
     anniversary = (TODAY + timedelta(days=3)).replace(year=TODAY.year - 3)
+    # The seed hire date is 1 January. From mid-November that day sits inside the 45-day
+    # anniversary window, so pin everyone else to a month-day that is never in the window.
+    quiet = (TODAY + timedelta(days=200)).replace(year=TODAY.year - 4)
+    for emp in (a_people[0], b_people[0]):
+        await _sql(
+            engine,
+            "UPDATE employments SET hire_date = :d WHERE id = :e",
+            d=quiet,
+            e=to_uuid(emp["id"]),
+        )
     for emp in (a_people[1], b_people[1]):
         await _sql(
             engine,

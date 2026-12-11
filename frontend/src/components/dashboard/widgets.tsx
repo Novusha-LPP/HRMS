@@ -500,6 +500,11 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   failed_actions: TriangleAlert,
   kyc: ShieldCheck,
   onboarding: ClipboardCheck,
+  probation_due: Hourglass,
+  confirmation_due: UserCheck,
+  increment_due: Award,
+  contract_due: IdCard,
+  lifecycle_overdue: TriangleAlert,
   statutory: IdCard,
   passports: Plane,
 };
@@ -564,7 +569,7 @@ export function EmployeeLifecycle({ data, loading }: WidgetProps) {
   const longest = (l.longest_on_probation as (PersonRow & { months: number })[]) ?? [];
   return (
     <Card icon={RefreshCw} tone="bg-brand-500/10 text-brand-600 dark:text-brand-400" title="Employee lifecycle"
-      description="Where people are in their employment" link={{ to: "/employees", label: "Employees" }}>
+      description="Where people are in their employment" link={{ to: "/lifecycle", label: "Lifecycle" }}>
       <div className="px-5 pb-4">
         {loading ? <Skeleton className="h-32 w-full rounded-xl" /> : (
           <StatRows rows={[
@@ -574,6 +579,10 @@ export function EmployeeLifecycle({ data, loading }: WidgetProps) {
             { label: "Confirmed this month", value: num(l.confirmed_this_month) },
             { label: "Promoted this month", value: num(l.promoted_this_month) },
             { label: "Transferred this month", value: num(l.transferred_this_month) },
+            { label: "Probation due", value: num(l.probation_due) },
+            { label: "Confirmation due", value: num(l.confirmation_due) },
+            { label: "Increment due", value: num(l.increment_due) },
+            { label: "Overdue", value: num(l.overdue) },
           ]} />
         )}
       </div>

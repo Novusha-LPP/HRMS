@@ -238,7 +238,7 @@ test("dismissal is stored only on acknowledgment, then routes and reload stay cl
   expect(Object.keys(saved)).toHaveLength(1);
   expect(Object.values(saved).join(" ")).toContain(state.payload.date);
   await page.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Employees", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Employee Master" })).toBeVisible();
   await closed(page);
   await page.reload();
   await expect.poll(() => state.celebrationReplies).toBeGreaterThan(1);
@@ -335,7 +335,7 @@ test("Continue to work acknowledges the day and leaves the dashboard usable", as
   await closed(page);
   expect(Object.values(await acknowledgments(page)).join(" ")).toContain(state.payload.date);
   await page.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: "Employees", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Employee Master" })).toBeVisible();
   verify(state);
 });
 

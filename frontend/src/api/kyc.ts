@@ -115,6 +115,19 @@ export interface KycEmployeeListItem {
   updated_at: string | null;
 }
 
+export interface StatutoryRecordItem {
+  employment_id: string;
+  employee_number: string;
+  employee_name: string;
+  department: string | null;
+  designation: string | null;
+  uan_number: string | null;
+  pf_number: string | null;
+  esi_number: string | null;
+  kyc_status: KycStatus;
+  version: number;
+}
+
 export interface KycSummaryStats {
   total_employees: number;
   verified_count: number;
@@ -181,6 +194,9 @@ export const kycApi = {
 
   getEmployeeKyc: (employmentId: string) =>
     api.get<KycRecord>(`/v1/kyc/employees/${employmentId}`),
+
+  listStatutory: () =>
+    api.get<StatutoryRecordItem[]>("/v1/kyc/statutory"),
 
   updateEmployeeKyc: (employmentId: string, body: KycRecordUpdatePayload & Versioned) =>
     api.patch<KycRecord>(`/v1/kyc/employees/${employmentId}`, body),

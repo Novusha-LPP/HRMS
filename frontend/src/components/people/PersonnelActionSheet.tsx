@@ -122,6 +122,7 @@ function ActionForm({ subject, kind, onDone }: { subject: ActionSubject; kind: A
       case "CHANGE_JOB": return { job_id: jobId };
       case "CHANGE_MANAGER": return { manager_employment_id: managerId };
       case "EXTEND_PROBATION": return { probation_extended_until: until };
+      case "CONTRACT_RENEWAL": return { contract_end_date: until };
       case "PLACE_ON_NOTICE": return until ? { expected_last_working_day: until } : undefined;
       case "SEPARATION": return { last_working_day: date };
       case "REHIRE": return {
@@ -141,6 +142,7 @@ function ActionForm({ subject, kind, onDone }: { subject: ActionSubject; kind: A
   if (kind === "CHANGE_JOB" && (!jobId || jobId === subject.jobId)) problems.push("Choose a different designation.");
   if (kind === "CHANGE_MANAGER" && (!managerId || managerId === subject.managerEmploymentId)) problems.push("Choose a different manager.");
   if (kind === "EXTEND_PROBATION" && (!until || until <= date)) problems.push("Choose when the extended probation ends.");
+  if (kind === "CONTRACT_RENEWAL" && (!until || until <= date)) problems.push("Choose the date the renewed contract ends.");
   if (kind === "PLACE_ON_NOTICE" && until && until < date) problems.push("The expected last day can't be before notice starts.");
   if (kind === "REHIRE" && (!placement.orgUnitId || !placement.jobId || !placement.locationId)) problems.push("Choose a department, designation and location.");
 
@@ -164,6 +166,7 @@ function ActionForm({ subject, kind, onDone }: { subject: ActionSubject; kind: A
       qc.invalidateQueries({ queryKey: ["personnel-actions", subject.id] });
       qc.invalidateQueries({ queryKey: ["positions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["lifecycle"] });
       toast.success(
         pa.status === "SCHEDULED" ? `${meta.title} scheduled` : meta.success,
         pa.status === "SCHEDULED" ? `${subject.name} · applies on ${formatDateOnly(pa.effective_date)}` : subject.name,
@@ -266,6 +269,12 @@ function ActionForm({ subject, kind, onDone }: { subject: ActionSubject; kind: A
         {kind === "EXTEND_PROBATION" && (
           <div>
             <label className="label" htmlFor="pa-until">Probation now ends on</label>
+            <input id="pa-until" type="date" className="input" min={date} value={until} onChange={(e) => setUntil(e.target.value)} />
+          </div>
+        )}
+        {kind === "CONTRACT_RENEWAL" && (
+          <div>
+            <label className="label" htmlFor="pa-until">Contract now ends on</label>
             <input id="pa-until" type="date" className="input" min={date} value={until} onChange={(e) => setUntil(e.target.value)} />
           </div>
         )}

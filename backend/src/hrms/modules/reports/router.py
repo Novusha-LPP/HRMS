@@ -2,6 +2,9 @@
 Reports module.
 
 GET  /v1/reports/meta/{module}   — available columns + filters for a module
+GET  /v1/reports/catalogue       — preset report catalogue
+GET  /v1/reports/catalogue/options — departments, designations and employees
+POST /v1/reports/catalogue/{key}/run — run one preset report
 GET  /v1/reports                 — list saved definitions (system + custom)
 POST /v1/reports                 — save a custom report definition
 GET  /v1/reports/{id}            — get a definition
@@ -25,6 +28,15 @@ from hrms.core.database import SessionDep
 from hrms.core.ids import to_typed_id, to_uuid
 from hrms.core.locking import lock_resource
 from hrms.core.tenancy import TenantDep
+from hrms.modules.reports.catalogue import (
+    CatalogueItem,
+    CatalogueOptions,
+    CatalogueQuery,
+    CatalogueResult,
+    catalogue_options,
+    list_catalogue,
+    run_catalogue,
+)
 from hrms.modules.reports.column_meta import (
     AVAILABLE_COLUMNS,
     AVAILABLE_FILTERS,
@@ -109,6 +121,44 @@ async def report_meta(module: ReportModule) -> dict:
         "columns": AVAILABLE_COLUMNS.get(module.value, []),
         "filters": AVAILABLE_FILTERS.get(module.value, []),
     }
+
+
+@router.get(
+    "/catalogue",
+    response_model=list[CatalogueItem],
+    summary="Preset reports for the catalogue",
+    dependencies=[require_permission("reports.read")],
+)
+async def get_catalogue() -> list[CatalogueItem]:
+    return list_catalogue()
+
+
+@router.get(
+    "/catalogue/options",
+    response_model=CatalogueOptions,
+    summary="Departments, designations and employees for catalogue filters",
+    dependencies=[require_permission("reports.read")],
+)
+async def get_catalogue_options(
+    tenant_id: TenantDep, session: SessionDep, scope: ScopeDep
+) -> CatalogueOptions:
+    return await catalogue_options(session, tenant_id, scope.for_permission("reports.read"))
+
+
+@router.post(
+    "/catalogue/{report_key}/run",
+    response_model=CatalogueResult,
+    summary="Run a preset catalogue report",
+    dependencies=[require_permission("reports.read")],
+)
+async def run_catalogue_report(
+    report_key: str,
+    body: CatalogueQuery,
+    tenant_id: TenantDep,
+    session: SessionDep,
+    scope: ScopeDep,
+) -> CatalogueResult:
+    return await run_catalogue(session, tenant_id, scope, report_key, body)
 
 
 # ─── CRUD ─────────────────────────────────────────────────────────────────────
