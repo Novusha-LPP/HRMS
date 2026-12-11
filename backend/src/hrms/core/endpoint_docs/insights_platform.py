@@ -84,8 +84,8 @@ returns `422`.
     ),
     "get_catalogue": (
         "List preset catalogue reports",
-        "The built-in report catalogue: each preset's key, name and category. Needs `reports.read`. "
-        "No company data.",
+        "The built-in report catalogue: each preset's key, name and category. "
+        "Needs `reports.read`. No company data.",
     ),
     "get_catalogue_options": (
         "Options for catalogue report filters",
